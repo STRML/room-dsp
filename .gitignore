@@ -1,0 +1,11 @@
+build/
+build-*/
+samples/*.wav
+samples/*.m4a
+samples/*.mp3
+samples/*.webm
+samples/raw/
+.DS_Store
+*.dSYM/
+__pycache__/
+*.pyc

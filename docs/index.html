@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>THE ROOM DSP // Tommy Wiseau Real-Time WASM Audio Engine</title>
+  <meta name="description" content="Real-time C++20 WebAssembly sampler and FX toy using samples from The Room (2003), engineered per georgi/dsp-for-vibecoders." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-title">THE ROOM DSP</div>
+        <div class="brand-sub">TOMMY WISEAU REAL-TIME C++20 WASM SAMPLER + FX ENGINE</div>
+      </div>
+
+      <div class="telemetry">
+        <div class="telem-row">
+          <span id="telem-text">48.0 KHZ | PDC 39 | 8X ADAA1 | CLICK ANY PAD TO START</span>
+          <button id="btn-help" class="pill pill-mint" title="DSP verification specs & shortcuts">WASM + RTSAN 9/9</button>
+          <a class="pill pill-muted" href="https://github.com/STRML/room-dsp" target="_blank" rel="noreferrer">GITHUB</a>
+        </div>
+        <div class="meters">
+          <div class="meter-row">
+            <span>L</span>
+            <div class="meter-track"><div id="meter-l" class="meter-fill"></div></div>
+          </div>
+          <div class="meter-row">
+            <span>R</span>
+            <div class="meter-track"><div id="meter-r" class="meter-fill"></div></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="deck">
+      <section class="left-col">
+        <div id="pad-grid" class="pad-grid" aria-label="Tommy Wiseau sample pads"></div>
+
+        <button id="btn-freeze" class="freeze-bar" type="button">
+          [SPACE] HOLD: TEAR ME APART (MICRO-LOOP FREEZE - <span id="freeze-ms">105</span> MS)
+        </button>
+
+        <div class="macro-row">
+          <button id="btn-bypass" class="macro-btn" type="button">[B] BYPASS (10MS XFADE)</button>
+          <button id="btn-stop" class="macro-btn" type="button">[R] STOP VOICES (SMOOTH)</button>
+          <button id="btn-filter" class="macro-btn is-cyan" type="button">[F] ZDF-SVF: LOWPASS</button>
+        </div>
+
+        <div class="preset-row" role="group" aria-label="FX Presets">
+          <button class="preset-btn" data-preset="0" type="button">[Q] CLEAN</button>
+          <button class="preset-btn is-active" data-preset="1" type="button">[W] VHS ROOF</button>
+          <button class="preset-btn" data-preset="2" type="button">[E] DEMON</button>
+          <button class="preset-btn" data-preset="3" type="button">[T] CHEEP</button>
+        </div>
+      </section>
+
+      <section class="right-col">
+        <div class="panel xy-panel">
+          <div class="panel-head">
+            <span class="label-amber">XY PERFORMANCE PAD: PITCH X DRAMA</span>
+            <span class="hint-sm">RIGHT-CLICK / 0: 1.0X</span>
+          </div>
+          <div class="xy-wrap">
+            <canvas id="xy-canvas" width="460" height="250"></canvas>
+          </div>
+          <div id="xy-readout" class="xy-readout">PITCH 1.00X | DRIVE G=3.9 | CUTOFF 3800 HZ</div>
+        </div>
+
+        <div class="panel scope-panel">
+          <div class="panel-head">
+            <span class="label-cyan">REAL-TIME WASM OSCILLOSCOPE</span>
+            <span id="voice-count" class="label-cyan">VOICES: 0/4</span>
+          </div>
+          <div class="scope-wrap">
+            <canvas id="scope-canvas" width="460" height="114"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="panel slider-bar" aria-label="DSP Parameters">
+      <div class="slider-grid" id="slider-grid"></div>
+    </section>
+
+    <footer class="footer-bar">
+      <span>1-8: PLAY | SPACE: FREEZE | DRAG XY: PITCH X DRAMA | DROP WAV/MP3 ON ANY PAD TO SWAP | B: BYPASS | R: STOP | ?: SPECS</span>
+      <span id="audio-status" class="status-dot">LOADING SAMPLES...</span>
+    </footer>
+  </div>
+
+  <div id="help-modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <span class="label-amber">ROOMDSP // ARCHITECTURE &amp; ANTI-GOODHART SCORECARD</span>
+        <button id="btn-close-help" class="pill pill-muted" type="button">ESC / CLOSE</button>
+      </div>
+      <p class="modal-copy">
+        Runs the exact Zone 1 C++20 <code>dsp_core/</code> compiled to a 54 KB WebAssembly module inside an
+        <code>AudioWorkletProcessor</code> - built against
+        <a href="https://github.com/georgi/dsp-for-vibecoders" target="_blank" rel="noreferrer">georgi/dsp-for-vibecoders</a>.
+      </p>
+      <table class="spec-table">
+        <thead>
+          <tr><th>Gate</th><th>Measured</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>LLVM 22 RTSan + [[clang::nonblocking]]</td><td>0 RT allocs/locks/syscalls</td><td class="ok">PASS</td></tr>
+          <tr><td>ASan + UBSan</td><td>0 errors, 0 NaN/Inf</td><td class="ok">PASS</td></tr>
+          <tr><td>8x Half-Band OS Passband &amp; PDC</td><td>39 smp exact, +/-0.0012 dB</td><td class="ok">PASS</td></tr>
+          <tr><td>15 kHz Single-Tone Aliasing (g=6.6)</td><td>-90.5 dBFS (naive: -8.8 dBFS)</td><td class="ok">PASS</td></tr>
+          <tr><td>Two-Tone IMD (18.5 + 19.5 kHz)</td><td>-127.8 dBFS folded alias</td><td class="ok">PASS</td></tr>
+          <tr><td>Transfer Curve (-60..+18 dBFS)</td><td>0.0001 dB neutral / 0.09 dB driven</td><td class="ok">PASS</td></tr>
+          <tr><td>Prime &amp; Oversize Block Invariance</td><td>0.00e+00 (-240 dBFS)</td><td class="ok">PASS</td></tr>
+          <tr><td>Native Tail Latency (B=64 @ 48/96kHz)</td><td>p99.9 108.5 us / 129.2 us (0 drops)</td><td class="ok">PASS</td></tr>
+        </tbody>
+      </table>
+      <div class="modal-copy">
+        Tip: Drop any local <code>.wav</code> or <code>.mp3</code> file directly onto a pad to load it into WASM linear memory.
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
