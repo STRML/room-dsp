@@ -1,13 +1,23 @@
 // AudioWorkletProcessor running the exact Zone 1 C++20 dsp_core compiled to WebAssembly.
+// Features zero-alloc recycled scope transfer, live playhead telemetry, and opt-in stereo WAV capture.
 
 class RoomDspProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
     this.ready = false;
     this.ex = null;
-    this.scopeBuf = new Float32Array(256);
+    this.scopeRing = new Float32Array(256);
     this.scopePos = 0;
+    this.scopePool = [new Float32Array(256), new Float32Array(256), new Float32Array(256)];
     this.frameCounter = 0;
+
+    // Opt-in WAV recording buffers (chunks of 4096 stereo frames transferred only while recording)
+    this.recording = false;
+    this.recChunkFrames = 4096;
+    this.recPos = 0;
+    this.recL = new Float32Array(this.recChunkFrames);
+    this.recR = new Float32Array(this.recChunkFrames);
+
     this.pendingSlots = [];
     this.pendingTriggers = [];
     this.pendingParams = null;
@@ -82,12 +92,29 @@ class RoomDspProcessor extends AudioWorkletProcessor {
       p.echoMix,
       p.echoTimeSec,
       p.echoFeedback,
+      p.echoPingPong ? 1 : 0,
       p.wobbleDepthSec,
       p.wetMix,
       p.bypass ? 1 : 0,
       p.pitchRatio,
       p.freeze ? 1 : 0,
-      p.freezeLenSec
+      p.freezeLenSec,
+      p.reverse ? 1 : 0
+    );
+  }
+
+  flushRecChunk(finalFlush = false) {
+    if (this.recPos === 0) {
+      if (finalFlush) this.port.postMessage({ type: 'rec-done', sampleRate });
+      return;
+    }
+    const n = this.recPos;
+    const outL = this.recL.slice(0, n);
+    const outR = this.recR.slice(0, n);
+    this.recPos = 0;
+    this.port.postMessage(
+      { type: 'rec-chunk', left: outL, right: outR, sampleRate, done: finalFlush },
+      [outL.buffer, outR.buffer]
     );
   }
 
@@ -110,6 +137,19 @@ class RoomDspProcessor extends AudioWorkletProcessor {
       case 'params':
         this.applyParams(msg.params);
         break;
+      case 'recycle-scope':
+        if (msg.buf && this.scopePool.length < 4) {
+          this.scopePool.push(msg.buf);
+        }
+        break;
+      case 'rec-start':
+        this.recording = true;
+        this.recPos = 0;
+        break;
+      case 'rec-stop':
+        this.recording = false;
+        this.flushRecChunk(true);
+        break;
     }
   }
 
@@ -126,9 +166,7 @@ class RoomDspProcessor extends AudioWorkletProcessor {
       return true;
     }
 
-    const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
     this.ex.room_process(frames);
-    const t1 = typeof performance !== 'undefined' ? performance.now() : 0;
 
     const mem = this.ex.memory.buffer;
     const srcL = new Float32Array(mem, this.ex.room_out_l(), frames);
@@ -136,26 +174,46 @@ class RoomDspProcessor extends AudioWorkletProcessor {
     outL.set(srcL);
     if (outR !== outL) outR.set(srcR);
 
+    if (this.recording) {
+      let off = 0;
+      while (off < frames) {
+        const take = Math.min(frames - off, this.recChunkFrames - this.recPos);
+        this.recL.set(srcL.subarray(off, off + take), this.recPos);
+        this.recR.set(srcR.subarray(off, off + take), this.recPos);
+        this.recPos += take;
+        off += take;
+        if (this.recPos >= this.recChunkFrames) {
+          this.flushRecChunk(false);
+        }
+      }
+    }
+
     // Decimate 4:1 into oscilloscope ring (32 points per 128-frame quantum)
     for (let i = 0; i < frames; i += 4) {
-      this.scopeBuf[this.scopePos] = 0.5 * (srcL[i] + srcR[i]);
+      this.scopeRing[this.scopePos] = 0.5 * (srcL[i] + srcR[i]);
       this.scopePos = (this.scopePos + 1) & 255;
     }
 
-    if (++this.frameCounter >= 6) {
+    if (++this.frameCounter >= 5) {
       this.frameCounter = 0;
-      const ordered = new Float32Array(256);
-      for (let i = 0; i < 256; i++) {
-        ordered[i] = this.scopeBuf[(this.scopePos + i) & 255];
+      const scopeOut = this.scopePool.length > 0 ? this.scopePool.pop() : null;
+      if (scopeOut) {
+        for (let i = 0; i < 256; i++) {
+          scopeOut[i] = this.scopeRing[(this.scopePos + i) & 255];
+        }
+        this.port.postMessage({
+          type: 'telemetry',
+          peakL: this.ex.room_peak_l(),
+          peakR: this.ex.room_peak_r(),
+          voices: this.ex.room_active_voices(),
+          playSlot: this.ex.room_play_slot(),
+          playPos: this.ex.room_play_pos(),
+          loopStart: this.ex.room_loop_start(),
+          loopEnd: this.ex.room_loop_end(),
+          freezing: this.ex.room_play_freezing() !== 0,
+          scope: scopeOut,
+        }, [scopeOut.buffer]);
       }
-      this.port.postMessage({
-        type: 'telemetry',
-        peakL: this.ex.room_peak_l(),
-        peakR: this.ex.room_peak_r(),
-        voices: this.ex.room_active_voices(),
-        cbUs: (t1 - t0) * 1000.0,
-        scope: ordered,
-      }, [ordered.buffer]);
     }
 
     return true;

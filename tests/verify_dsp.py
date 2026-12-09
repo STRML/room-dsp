@@ -357,6 +357,60 @@ def gate_9_tail_latency():
     return all_ok
 
 
+def gate_10_lookahead_limiter():
+    """Chapter 7: O(1) monotonic-deque lookahead limiter unity, +12dBFS transient catch @ 48/192kHz, and stereo linking."""
+    all_ok = True
+    worst_peak_db = -120.0
+    worst_unity_err = 0.0
+    worst_link_err = 0.0
+
+    for sr in [48000, 192000]:
+        N = int(0.15 * sr)
+        t = np.arange(N) / sr
+        # Segment 1: -6 dBFS sine (below -2 dBFS knee -> must be exact unity!)
+        # Segment 2: abrupt +12 dBFS (4.0) transient on L + -6 dBFS (0.5) on R (tests lookahead + stereo link!)
+        stereo = np.zeros((N, 2), dtype=np.float32)
+        seg1_end = int(0.05 * sr)
+        seg2_end = int(0.10 * sr)
+        stereo[:seg1_end, 0] = 0.5 * np.sin(2 * np.pi * 1000.0 * t[:seg1_end])
+        stereo[:seg1_end, 1] = stereo[:seg1_end, 0]
+        stereo[seg1_end:seg2_end, 0] = 4.0 * np.sin(2 * np.pi * 1000.0 * t[seg1_end:seg2_end])
+        stereo[seg1_end:seg2_end, 1] = 0.5 * np.sin(2 * np.pi * 1000.0 * t[seg1_end:seg2_end])
+
+        with tempfile.TemporaryDirectory() as td:
+            in_p = os.path.join(td, "lim_in.f32")
+            out_p = os.path.join(td, "lim_out.f32")
+            stereo.reshape(-1).tofile(in_p)
+            kv = parse_kv(run_cmd([RUNNER, "limiter_check", str(sr), in_p, out_p]))
+            la = int(kv["LATENCY"])
+            y = np.fromfile(out_p, dtype=np.float32).reshape(-1, 2)
+
+        # Unity check on segment 1 (after lookahead)
+        s0, s1 = la + 64, seg1_end - 64
+        rms_in = float(np.sqrt(np.mean(stereo[s0 - la:s1 - la, 0] ** 2)))
+        rms_out = float(np.sqrt(np.mean(y[s0:s1, 0] ** 2)))
+        unity_err = abs(20.0 * math.log10(max(rms_out, 1e-12) / max(rms_in, 1e-12)))
+        worst_unity_err = max(worst_unity_err, unity_err)
+
+        # Peak overshoot check across the entire +12 dBFS burst (must stay <= -0.5 dBFS)
+        peak = float(np.max(np.abs(y)))
+        peak_db = 20.0 * math.log10(max(peak, 1e-12))
+        worst_peak_db = max(worst_peak_db, peak_db)
+
+        # Stereo link check during segment 2 (L/R output ratio must stay exact 4.0/0.5 = 8.0)
+        b0, b1 = seg1_end + la + 256, seg2_end + la - 256
+        rms_l = float(np.sqrt(np.mean(y[b0:b1, 0] ** 2)))
+        rms_r = float(np.sqrt(np.mean(y[b0:b1, 1] ** 2)))
+        link_err = abs((rms_l / max(rms_r, 1e-12)) - 8.0)
+        worst_link_err = max(worst_link_err, link_err)
+
+    all_ok = (worst_unity_err <= 0.05) and (worst_peak_db <= -0.5) and (worst_link_err <= 1e-3)
+    print(f"[Gate 10] O(1) Lookahead Limiter      : {'PASS' if all_ok else 'FAIL'} "
+          f"(unity err={worst_unity_err:.4f}dB, +12dBFS peak={worst_peak_db:.2f}dBFS, "
+          f"L/R link err={worst_link_err:.2e} @ 48/192kHz)")
+    return all_ok
+
+
 def main():
     print(f"=== RoomDSP Anti-Goodhart Verification Harness ({RUNNER}) ===")
     results = [
@@ -369,6 +423,7 @@ def main():
         gate_6_prime_block_invariance(),
         gate_7_multi_sr_and_chaos(),
         gate_9_tail_latency(),
+        gate_10_lookahead_limiter(),
     ]
     passed = sum(results)
     print(f"\nSUMMARY: {passed}/{len(results)} verification gates PASSED.")

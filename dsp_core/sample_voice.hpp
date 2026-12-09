@@ -16,8 +16,16 @@ struct SampleView {
     double sampleRate = 48000.0;
 };
 
+struct PlayheadTelemetry {
+    int slotIndex = -1;
+    float posNorm = 0.0f;
+    float loopStartNorm = 0.0f;
+    float loopEndNorm = 0.0f;
+    bool freezing = false;
+};
+
 // 4-voice polyphonic varispeed sampler with Cubic Hermite interpolation,
-// click-free parallel steal tails, and crossfaded micro-loop freeze ("TEAR ME APART").
+// reverse playback, click-free parallel steal tails, and crossfaded micro-loop freeze.
 struct SamplerBank {
     static constexpr size_t kMaxSlots = 8;
     static constexpr size_t kMaxVoices = 4;
@@ -45,6 +53,7 @@ struct SamplerBank {
         double gain = 0.0;
         double fadeGain = 0.0;
         double fadeStep = 0.0;
+        bool reverse = false;
     };
 
     std::array<SampleView, kMaxSlots> slots{};
@@ -85,7 +94,7 @@ struct SamplerBank {
         return cubicHermite(s.data[im1], s.data[i0], s.data[i1], s.data[i2], frac);
     }
 
-    void trigger(int slotIndex, double velocity = 1.0) noexcept {
+    void trigger(int slotIndex, double velocity = 1.0, bool startReverse = false) noexcept {
         if (slotIndex < 0 || static_cast<size_t>(slotIndex) >= kMaxSlots) return;
         const auto& s = slots[static_cast<size_t>(slotIndex)];
         if (s.data == nullptr || s.numFrames < 4) return;
@@ -114,7 +123,6 @@ struct SamplerBank {
                 }
             }
             if (chosen < kMaxVoices && voices[chosen].active) {
-                // Move stolen voice into a 5 ms parallel anti-click fadeout tail.
                 auto& tail = stealTails[chosen];
                 tail.active = true;
                 tail.slotIndex = voices[chosen].slotIndex;
@@ -122,6 +130,7 @@ struct SamplerBank {
                 tail.gain = voices[chosen].gain * voices[chosen].env;
                 tail.fadeGain = 1.0;
                 tail.fadeStep = 1.0 / std::max(0.005 * sampleRate, 8.0);
+                tail.reverse = startReverse;
             }
         }
 
@@ -130,7 +139,7 @@ struct SamplerBank {
         v.releasing = false;
         v.slotIndex = slotIndex;
         v.age = ++triggerCounter;
-        v.playhead = 0.0;
+        v.playhead = startReverse ? static_cast<double>(s.numFrames - 3) : 0.0;
         v.gain = std::clamp(velocity, 0.05, 1.5);
         v.env = 0.0; // short 2 ms attack ramp avoids onset clicks
         v.releaseStep = 1.0 / std::max(0.008 * sampleRate, 8.0);
@@ -155,7 +164,28 @@ struct SamplerBank {
         return count;
     }
 
-    [[nodiscard]] double processSample(double pitchRatio, bool freeze, double freezeLenSec) noexcept {
+    // Returns playhead & freeze bracket for the most recently triggered active voice.
+    [[nodiscard]] PlayheadTelemetry latestTelemetry() const noexcept {
+        PlayheadTelemetry out{};
+        uint64_t newestAge = 0;
+        for (const auto& v : voices) {
+            if (!v.active || v.slotIndex < 0) continue;
+            if (v.age >= newestAge) {
+                newestAge = v.age;
+                const auto& s = slots[static_cast<size_t>(v.slotIndex)];
+                const double invLen = (s.numFrames > 1) ? (1.0 / static_cast<double>(s.numFrames - 1)) : 0.0;
+                out.slotIndex = v.slotIndex;
+                out.posNorm = static_cast<float>(std::clamp(v.playhead * invLen, 0.0, 1.0));
+                out.freezing = v.loopLatched;
+                out.loopStartNorm = static_cast<float>(std::clamp(v.loopStart * invLen, 0.0, 1.0));
+                out.loopEndNorm = static_cast<float>(std::clamp((v.loopStart + v.loopLen) * invLen, 0.0, 1.0));
+            }
+        }
+        return out;
+    }
+
+    [[nodiscard]] double processSample(double pitchRatio, bool freeze,
+                                       double freezeLenSec, bool reverse = false) noexcept {
         const double pitch = std::clamp(pitchRatio, 0.25, 2.5);
         const double attackStep = 1.0 / std::max(0.002 * sampleRate, 4.0);
         const bool freezeRising = freeze && !prevFreeze;
@@ -171,7 +201,6 @@ struct SamplerBank {
                 continue;
             }
 
-            // Update envelope (2 ms click-free attack, 8 ms release)
             if (v.releasing) {
                 v.env -= v.releaseStep;
                 if (v.env <= 0.0) {
@@ -182,7 +211,6 @@ struct SamplerBank {
                 v.env = std::min(1.0, v.env + attackStep);
             }
 
-            // Handle micro-loop freeze ("TEAR ME APART" stutter)
             if (freeze && !v.releasing) {
                 const double desiredLen = std::clamp(freezeLenSec, 0.030, 0.220) * s.sampleRate;
                 const double maxLen = std::max(static_cast<double>(s.numFrames) - 8.0, 256.0);
@@ -192,7 +220,8 @@ struct SamplerBank {
                     v.loopLatched = true;
                     v.loopLen = clampedLen;
                     const double maxStart = std::max(0.0, static_cast<double>(s.numFrames) - clampedLen - 4.0);
-                    v.loopStart = std::clamp(v.playhead, 0.0, maxStart);
+                    const double anchor = reverse ? (v.playhead - clampedLen) : v.playhead;
+                    v.loopStart = std::clamp(anchor, 0.0, maxStart);
                 } else {
                     v.loopLen = clampedLen;
                     const double maxStart = std::max(0.0, static_cast<double>(s.numFrames) - clampedLen - 4.0);
@@ -202,35 +231,54 @@ struct SamplerBank {
                 v.loopLatched = false;
             }
 
+            const double step = (s.sampleRate / sampleRate) * pitch;
             double sampleVal = 0.0;
+
             if (v.loopLatched) {
                 const double loopEnd = v.loopStart + v.loopLen;
                 const double xfadeFrames = std::min(0.006 * s.sampleRate, 0.25 * v.loopLen);
-                const double relPos = v.playhead - v.loopStart;
-
+                const double relPos = std::clamp(v.playhead - v.loopStart, 0.0, v.loopLen);
                 const double mainTap = static_cast<double>(readSampleCubic(s, v.playhead));
-                if (relPos > v.loopLen - xfadeFrames && xfadeFrames > 1.0) {
-                    const double u = std::clamp((relPos - (v.loopLen - xfadeFrames)) / xfadeFrames, 0.0, 1.0);
-                    const double fadeOut = std::cos(0.5 * kPi * u);
-                    const double fadeIn = std::sin(0.5 * kPi * u);
-                    const double wrapPos = v.loopStart + (relPos - (v.loopLen - xfadeFrames));
-                    const double wrapTap = static_cast<double>(readSampleCubic(s, wrapPos));
-                    sampleVal = fadeOut * mainTap + fadeIn * wrapTap;
-                } else {
-                    sampleVal = mainTap;
-                }
 
-                const double step = (s.sampleRate / sampleRate) * pitch;
-                v.playhead += step;
-                if (v.playhead >= loopEnd) {
-                    v.playhead = v.loopStart + std::fmod(v.playhead - v.loopStart, std::max(v.loopLen, 1.0));
+                if (!reverse) {
+                    if (relPos > v.loopLen - xfadeFrames && xfadeFrames > 1.0) {
+                        const double u = std::clamp((relPos - (v.loopLen - xfadeFrames)) / xfadeFrames, 0.0, 1.0);
+                        const double wrapPos = v.loopStart + (relPos - (v.loopLen - xfadeFrames));
+                        const double wrapTap = static_cast<double>(readSampleCubic(s, wrapPos));
+                        sampleVal = std::cos(0.5 * kPi * u) * mainTap + std::sin(0.5 * kPi * u) * wrapTap;
+                    } else {
+                        sampleVal = mainTap;
+                    }
+                    v.playhead += step;
+                    if (v.playhead >= loopEnd) {
+                        v.playhead = v.loopStart + std::fmod(v.playhead - v.loopStart, std::max(v.loopLen, 1.0));
+                    }
+                } else {
+                    if (relPos < xfadeFrames && xfadeFrames > 1.0) {
+                        const double u = std::clamp((xfadeFrames - relPos) / xfadeFrames, 0.0, 1.0);
+                        const double wrapPos = loopEnd - (xfadeFrames - relPos);
+                        const double wrapTap = static_cast<double>(readSampleCubic(s, wrapPos));
+                        sampleVal = std::cos(0.5 * kPi * u) * mainTap + std::sin(0.5 * kPi * u) * wrapTap;
+                    } else {
+                        sampleVal = mainTap;
+                    }
+                    v.playhead -= step;
+                    if (v.playhead <= v.loopStart) {
+                        v.playhead = loopEnd - std::fmod(v.loopStart - v.playhead, std::max(v.loopLen, 1.0));
+                    }
                 }
             } else {
                 sampleVal = static_cast<double>(readSampleCubic(s, v.playhead));
-                const double step = (s.sampleRate / sampleRate) * pitch;
-                v.playhead += step;
-                if (v.playhead >= static_cast<double>(s.numFrames - 2)) {
-                    v.active = false;
+                if (!reverse) {
+                    v.playhead += step;
+                    if (v.playhead >= static_cast<double>(s.numFrames - 2)) {
+                        v.active = false;
+                    }
+                } else {
+                    v.playhead -= step;
+                    if (v.playhead <= 1.0) {
+                        v.active = false;
+                    }
                 }
             }
 
@@ -247,9 +295,11 @@ struct SamplerBank {
             }
             const double val = static_cast<double>(readSampleCubic(s, t.playhead));
             sum += val * t.gain * t.fadeGain;
-            t.playhead += (s.sampleRate / sampleRate) * pitch;
+            const double step = (s.sampleRate / sampleRate) * pitch;
+            t.playhead += t.reverse ? -step : step;
             t.fadeGain -= t.fadeStep;
-            if (t.fadeGain <= 0.0 || t.playhead >= static_cast<double>(s.numFrames - 2)) {
+            if (t.fadeGain <= 0.0 || t.playhead <= 1.0 ||
+                t.playhead >= static_cast<double>(s.numFrames - 2)) {
                 t.active = false;
             }
         }

@@ -5,6 +5,7 @@ samples/*.m4a
 samples/*.mp3
 samples/*.webm
 samples/raw/
+samples/raw_variants/
 .DS_Store
 *.dSYM/
 __pycache__/

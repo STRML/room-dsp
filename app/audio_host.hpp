@@ -37,12 +37,14 @@ struct AtomicParams {
     std::atomic<float> echoMix{0.0f};
     std::atomic<float> echoTimeSec{0.24f};
     std::atomic<float> echoFeedback{0.45f};
+    std::atomic<int> echoPingPong{0};
     std::atomic<float> wobbleDepthSec{0.0f};
     std::atomic<float> wetMix{1.0f};
     std::atomic<int> bypass{0};
     std::atomic<float> pitchRatio{1.0f};
     std::atomic<int> freeze{0};
     std::atomic<float> freezeLenSec{0.085f};
+    std::atomic<int> reverse{0};
 
     void storeFrom(const dsp_core::RoomParams& p) noexcept {
         filterEnabled.store(p.filterEnabled ? 1 : 0, std::memory_order_relaxed);
@@ -55,12 +57,14 @@ struct AtomicParams {
         echoMix.store(static_cast<float>(p.echoMix), std::memory_order_relaxed);
         echoTimeSec.store(static_cast<float>(p.echoTimeSec), std::memory_order_relaxed);
         echoFeedback.store(static_cast<float>(p.echoFeedback), std::memory_order_relaxed);
+        echoPingPong.store(p.echoPingPong ? 1 : 0, std::memory_order_relaxed);
         wobbleDepthSec.store(static_cast<float>(p.wobbleDepthSec), std::memory_order_relaxed);
         wetMix.store(static_cast<float>(p.wetMix), std::memory_order_relaxed);
         bypass.store(p.bypass ? 1 : 0, std::memory_order_relaxed);
         pitchRatio.store(static_cast<float>(p.pitchRatio), std::memory_order_relaxed);
         freeze.store(p.freeze ? 1 : 0, std::memory_order_relaxed);
         freezeLenSec.store(static_cast<float>(p.freezeLenSec), std::memory_order_relaxed);
+        reverse.store(p.reverse ? 1 : 0, std::memory_order_relaxed);
     }
 
     [[nodiscard]] dsp_core::RoomParams loadTo() const noexcept {
@@ -75,12 +79,14 @@ struct AtomicParams {
         p.echoMix = static_cast<double>(echoMix.load(std::memory_order_relaxed));
         p.echoTimeSec = static_cast<double>(echoTimeSec.load(std::memory_order_relaxed));
         p.echoFeedback = static_cast<double>(echoFeedback.load(std::memory_order_relaxed));
+        p.echoPingPong = (echoPingPong.load(std::memory_order_relaxed) != 0);
         p.wobbleDepthSec = static_cast<double>(wobbleDepthSec.load(std::memory_order_relaxed));
         p.wetMix = static_cast<double>(wetMix.load(std::memory_order_relaxed));
         p.bypass = (bypass.load(std::memory_order_relaxed) != 0);
         p.pitchRatio = static_cast<double>(pitchRatio.load(std::memory_order_relaxed));
         p.freeze = (freeze.load(std::memory_order_relaxed) != 0);
         p.freezeLenSec = static_cast<double>(freezeLenSec.load(std::memory_order_relaxed));
+        p.reverse = (reverse.load(std::memory_order_relaxed) != 0);
         return p;
     }
 };

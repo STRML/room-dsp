@@ -2,6 +2,7 @@
 
 #include "adaa_saturator.hpp"
 #include "cubic_delay.hpp"
+#include "limiter.hpp"
 #include "sample_voice.hpp"
 #include "smoothing.hpp"
 #include "spsc_ring.hpp"
@@ -42,6 +43,7 @@ struct RoomParams {
     double echoFeedback = 0.42;// [0, 0.85]
     double wobbleDepthSec = 0.0; // [0, 0.004] tape wow/flutter modulation
     double wobbleRateHz = 1.8; // [0.1, 8.0]
+    bool echoPingPong = false; // false = dual-mono (zero crosstalk); true = L<->R bounce
 
     // Stage 4: Dry/Wet & Click-Free Bypass
     double wetMix = 1.0;       // [0, 1]
@@ -52,6 +54,7 @@ struct RoomParams {
     double pitchRatio = 1.0;   // [0.25, 2.5]
     bool freeze = false;
     double freezeLenSec = 0.085;
+    bool reverse = false;
 };
 
 // Exact 1-to-1 C++20 mirror of dsp-spec.md.
@@ -269,13 +272,18 @@ private:
             lfoPhase += lfoInc;
             if (lfoPhase >= 1.0) lfoPhase -= 1.0;
 
+            double dryAligned[kMaxChannels] = {0.0, 0.0};
+            double stage2Out[kMaxChannels] = {0.0, 0.0};
+            double echoDelayed[kMaxChannels] = {0.0, 0.0};
+            double echoDamped[kMaxChannels] = {0.0, 0.0};
+
             for (size_t c = 0; c < activeCh; ++c) {
                 auto& st = ch[c];
                 const double xIn = static_cast<double>(inputs[c][s]);
 
                 // Continuously feed exact-PDC dry delay line (keeps bypass click-free & aligned)
                 st.dryPdcDelay.write(static_cast<float>(xIn));
-                const double dryAligned = static_cast<double>(st.dryPdcDelay.readInteger(pdcDelay));
+                dryAligned[c] = static_cast<double>(st.dryPdcDelay.readInteger(pdcDelay));
 
                 // Stage 1: Modulated TPT ZDF-SVF (independent per channel)
                 const double envVal = st.env.process(xIn);
@@ -284,27 +292,34 @@ private:
                 const double filtOut = st.svf.process(xIn, params.filterMode);
                 const double stage1 = (1.0 - curFiltBlend) * xIn + curFiltBlend * filtOut;
 
-                // Stage 2: 4x OS + Overflow-Proof ADAA1 Tanh Saturator (+ 10 Hz DC Blocker)
-                const double stage2 = st.sat.processSample(stage1, curDrive, curBias);
+                // Stage 2: 8x OS + Overflow-Proof ADAA1 Tanh Saturator (+ 10 Hz DC Blocker)
+                stage2Out[c] = st.sat.processSample(stage1, curDrive, curBias);
 
-                // Stage 3: Modulated Stereo Roof Echo (Cubic Hermite fractional delay)
-                // Right channel uses subtle 1.07x time offset for stereo width without phase collapse.
-                const double chTimeScale = (c == 0) ? 1.0 : 1.07;
+                // Stage 3a: Read modulated Cubic Hermite delay tap
+                const double chTimeScale = (c == 0) ? 1.0 : (params.echoPingPong ? 1.0 : 1.07);
                 const double lfoVal = (c == 0) ? lfoL : lfoR;
                 const double swingSamples = curWobble * sampleRate;
                 const double baseSamples = std::max(curEchoTime * chTimeScale * sampleRate, swingSamples + 2.5);
                 const double readDelay = baseSamples + swingSamples * lfoVal;
 
-                const double delayed = static_cast<double>(st.echoDelay.readFractional(readDelay));
-                const double damped = st.echoDamp.process(delayed, FilterMode::LowPass);
-                const double fbWrite = flushDenormal(stage2 + curEchoFb * damped);
-                st.echoDelay.write(static_cast<float>(fbWrite));
+                echoDelayed[c] = static_cast<double>(st.echoDelay.readFractional(readDelay));
+                echoDamped[c] = st.echoDamp.process(echoDelayed[c], FilterMode::LowPass);
+            }
 
-                const double wetPath = stage2 + curEchoMix * delayed;
+            // Stage 3b: Write feedback (dual-mono or stereo ping-pong) and Stage 4 mix/bypass
+            for (size_t c = 0; c < activeCh; ++c) {
+                const bool doPingPong = params.echoPingPong && (activeCh == 2);
+                const double fbSource = doPingPong ? echoDamped[1 - c] : echoDamped[c];
+                // In ping-pong mode, inject dry source primarily into L so echoes alternate L -> R -> L.
+                const double inject = doPingPong ? ((c == 0) ? stage2Out[0] : 0.35 * stage2Out[1]) : stage2Out[c];
+                const double fbWrite = flushDenormal(inject + curEchoFb * fbSource);
+                ch[c].echoDelay.write(static_cast<float>(fbWrite));
+
+                const double wetPath = stage2Out[c] + curEchoMix * echoDelayed[c];
 
                 // Stage 4: Latency-Aligned Dry/Wet Mix & 10 ms Crossfaded Bypass
-                const double mixed = (1.0 - curWetMix) * dryAligned + curWetMix * wetPath;
-                const double outSample = (curBypass * dryAligned + (1.0 - curBypass) * mixed) * curOutGain;
+                const double mixed = (1.0 - curWetMix) * dryAligned[c] + curWetMix * wetPath;
+                const double outSample = (curBypass * dryAligned[c] + (1.0 - curBypass) * mixed) * curOutGain;
 
                 outputs[c][s] = static_cast<float>(outSample);
             }
@@ -325,12 +340,18 @@ struct RoomInstrument {
 
     SamplerBank sampler{};
     RoomFxChain fx{};
+    LookaheadLimiter limiter{};
     SpscRing<UiCommand, 64> cmdQueue{};
     SpscRing<float, kScopeCapacity> scopeRing{};
 
     std::atomic<float> peakL{0.0f};
     std::atomic<float> peakR{0.0f};
     std::atomic<int> activeVoices{0};
+    std::atomic<int> playSlot{-1};
+    std::atomic<float> playPosNorm{0.0f};
+    std::atomic<float> loopStartNorm{0.0f};
+    std::atomic<float> loopEndNorm{0.0f};
+    std::atomic<int> playFreezing{0};
 
     OnePoleSmoother smPitch{};
     double sampleRate = 48000.0;
@@ -344,6 +365,7 @@ struct RoomInstrument {
         sampleRate = std::max(newSampleRate, 8000.0);
         sampler.prepare(sampleRate);
         fx.prepare(sampleRate, maxBlockSize);
+        limiter.prepare(sampleRate);
         smPitch.prepare(sampleRate, 0.015);
         smPitch.reset(1.0);
         scopeDecimCounter = 0;
@@ -352,10 +374,14 @@ struct RoomInstrument {
     void reset() noexcept {
         sampler.reset();
         fx.reset();
+        limiter.reset();
         smPitch.reset(fx.params.pitchRatio);
         peakL.store(0.0f, std::memory_order_relaxed);
         peakR.store(0.0f, std::memory_order_relaxed);
         activeVoices.store(0, std::memory_order_relaxed);
+        playSlot.store(-1, std::memory_order_relaxed);
+        playPosNorm.store(0.0f, std::memory_order_relaxed);
+        playFreezing.store(0, std::memory_order_relaxed);
     }
 
     void setParameters(const RoomParams& p) noexcept {
@@ -370,7 +396,7 @@ struct RoomInstrument {
         UiCommand cmd{};
         while (cmdQueue.pop(cmd)) {
             if (cmd.type == UiCommand::Type::TriggerPad) {
-                sampler.trigger(cmd.padIndex, static_cast<double>(cmd.velocity));
+                sampler.trigger(cmd.padIndex, static_cast<double>(cmd.velocity), fx.params.reverse);
             } else if (cmd.type == UiCommand::Type::AllNotesOff) {
                 sampler.allNotesOff();
             }
@@ -385,7 +411,7 @@ struct RoomInstrument {
             for (size_t i = 0; i < chunk; ++i) {
                 const double p = smPitch.next();
                 const float v = static_cast<float>(
-                    sampler.processSample(p, fx.params.freeze, fx.params.freezeLenSec));
+                    sampler.processSample(p, fx.params.freeze, fx.params.freezeLenSec, fx.params.reverse));
                 scratchL[i] = v;
                 scratchR[i] = v;
             }
@@ -395,8 +421,9 @@ struct RoomInstrument {
             fx.processBlock(inPtrs, outPtrs, 2, chunk);
 
             for (size_t i = 0; i < chunk; ++i) {
-                const float l = outL[offset + i];
-                const float r = outR[offset + i];
+                float& l = outL[offset + i];
+                float& r = outR[offset + i];
+                limiter.processFrame(l, r);
                 blockPeakL = std::max(blockPeakL, std::abs(l));
                 blockPeakR = std::max(blockPeakR, std::abs(r));
                 if ((++scopeDecimCounter & 3) == 0) {
@@ -406,12 +433,19 @@ struct RoomInstrument {
             offset += chunk;
         }
 
-        // Atomic max update for lock-free UI meters
+        // Atomic max update for lock-free UI meters & playhead telemetry
         float prevL = peakL.load(std::memory_order_relaxed);
         while (blockPeakL > prevL && !peakL.compare_exchange_weak(prevL, blockPeakL, std::memory_order_relaxed)) {}
         float prevR = peakR.load(std::memory_order_relaxed);
         while (blockPeakR > prevR && !peakR.compare_exchange_weak(prevR, blockPeakR, std::memory_order_relaxed)) {}
         activeVoices.store(sampler.activeVoiceCount(), std::memory_order_relaxed);
+
+        const auto pt = sampler.latestTelemetry();
+        playSlot.store(pt.slotIndex, std::memory_order_relaxed);
+        playPosNorm.store(pt.posNorm, std::memory_order_relaxed);
+        loopStartNorm.store(pt.loopStartNorm, std::memory_order_relaxed);
+        loopEndNorm.store(pt.loopEndNorm, std::memory_order_relaxed);
+        playFreezing.store(pt.freezing ? 1 : 0, std::memory_order_relaxed);
     }
 };
 

@@ -62,6 +62,7 @@ static void parseParamArg(const std::string& arg, dsp_core::RoomParams& p,
     else if (k == "echoMix") p.echoMix = d;
     else if (k == "echoTimeSec") p.echoTimeSec = d;
     else if (k == "echoFeedback") p.echoFeedback = d;
+    else if (k == "echoPingPong") p.echoPingPong = (d != 0.0);
     else if (k == "wobbleDepthSec") p.wobbleDepthSec = d;
     else if (k == "wobbleRateHz") p.wobbleRateHz = d;
     else if (k == "wetMix") p.wetMix = d;
@@ -337,11 +338,15 @@ static int runChaosMode() {
         }
         if (step == 10) {
             p.freeze = true;
+            p.reverse = true;
+            p.echoPingPong = true;
             p.pitchRatio = 0.65;
             inst.setParameters(p);
         }
         if (step == 25) {
             p.freeze = false;
+            p.reverse = false;
+            p.echoPingPong = false;
             p.pitchRatio = 1.45;
             inst.setParameters(p);
         }
@@ -444,15 +449,35 @@ static int runBenchMode(int argc, char** argv) {
     return 0;
 }
 
+static int runLimiterCheckMode(int argc, char** argv) {
+    if (argc < 5) return 2;
+    const double sr = std::atof(argv[2]);
+    std::vector<float> interleaved;
+    if (!readFloatFile(argv[3], interleaved) || (interleaved.size() % 2) != 0) return 2;
+
+    dsp_core::LookaheadLimiter lim;
+    lim.prepare(sr);
+    lim.reset();
+
+    const size_t frames = interleaved.size() / 2;
+    for (size_t i = 0; i < frames; ++i) {
+        lim.processFrame(interleaved[2 * i], interleaved[2 * i + 1]);
+    }
+    if (!writeFloatFile(argv[4], interleaved)) return 2;
+    std::cout << "LATENCY=" << lim.latencySamples() << "\n";
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::cerr << "Usage: dsp_runner <fx|naive_sat|os_check|chaos|bench> ...\n";
+        std::cerr << "Usage: dsp_runner <fx|naive_sat|os_check|limiter_check|chaos|bench> ...\n";
         return 2;
     }
     const std::string mode = argv[1];
     if (mode == "fx") return runFxMode(argc, argv);
     if (mode == "naive_sat") return runNaiveSatMode(argc, argv);
     if (mode == "os_check") return runOsCheckMode(argc, argv);
+    if (mode == "limiter_check") return runLimiterCheckMode(argc, argv);
     if (mode == "chaos") return runChaosMode();
     if (mode == "bench") return runBenchMode(argc, argv);
     std::cerr << "Unknown mode: " << mode << "\n";

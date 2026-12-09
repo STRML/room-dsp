@@ -1,27 +1,74 @@
 (() => {
   'use strict';
 
-  const PADS = [
-    { label: 'OH HI MARK',       sub: 'ROOFTOP ENTRANCE', file: 'samples/01_oh_hi_mark.mp3' },
-    { label: 'I DID NAAAHT',     sub: "IT'S BULLSHIT!",   file: 'samples/02_i_did_naaaht.mp3' },
-    { label: 'TEARING ME APART', sub: 'LISA!!',           file: 'samples/03_tearing_me_apart.mp3' },
-    { label: 'WHAT A STORY',     sub: 'HA HA HA MARK',    file: 'samples/04_what_a_story.mp3' },
-    { label: 'CHEEP CHEEP',      sub: 'LITTLE CHICKEN',   file: 'samples/05_cheep_cheep.mp3' },
-    { label: 'SEX LIFE?',        sub: 'COFFEE SHOP',      file: 'samples/06_sex_life.mp3' },
-    { label: 'OH HI DOGGY',      sub: 'FAV CUSTOMER',     file: 'samples/07_hi_doggy.mp3' },
-    { label: 'FED UP!',          sub: 'EVERYBODY BETRAY', file: 'samples/08_fed_up.mp3' },
-  ];
+  const BANKS = {
+    room: {
+      id: 'room',
+      title: 'THE ROOM DSP',
+      subtitle: 'TOMMY WISEAU REAL-TIME C++20 WASM SAMPLER + FX ENGINE',
+      freezeLabel: 'TEAR ME APART',
+      accent: '#e63946',
+      pads: [
+        { label: 'OH HI MARK',       sub: 'ROOFTOP ENTRANCE', file: 'samples/01_oh_hi_mark.mp3' },
+        { label: 'I DID NAAAHT',     sub: "IT'S BULLSHIT!",   file: 'samples/02_i_did_naaaht.mp3' },
+        { label: 'TEARING ME APART', sub: 'LISA!!',           file: 'samples/03_tearing_me_apart.mp3' },
+        { label: 'WHAT A STORY',     sub: 'HA HA HA MARK',    file: 'samples/04_what_a_story.mp3' },
+        { label: 'CHEEP CHEEP',      sub: 'LITTLE CHICKEN',   file: 'samples/05_cheep_cheep.mp3' },
+        { label: 'SEX LIFE?',        sub: 'COFFEE SHOP',      file: 'samples/06_sex_life.mp3' },
+        { label: 'OH HI DOGGY',      sub: 'FAV CUSTOMER',     file: 'samples/07_hi_doggy.mp3' },
+        { label: 'FED UP!',          sub: 'EVERYBODY BETRAY', file: 'samples/08_fed_up.mp3' },
+      ],
+    },
+    arnold: {
+      id: 'arnold',
+      title: 'CHOPPA DSP',
+      subtitle: 'ARNOLD SCHWARZENEGGER REAL-TIME C++20 WASM SAMPLER + FX ENGINE',
+      freezeLabel: 'GET TO DA CHOPPA',
+      accent: '#f97316',
+      pads: [
+        { label: 'TO DA CHOPPA',    sub: 'PREDATOR (1987)',   file: 'samples/arnold/01_choppa.mp3' },
+        { label: "I'LL BE BACK",    sub: 'THE TERMINATOR',    file: 'samples/arnold/02_ill_be_back.mp3' },
+        { label: 'COOKIE DOWN!',    sub: 'NOW!!',             file: 'samples/arnold/03_cookie_down.mp3' },
+        { label: 'NOT A TUMOR!',    sub: 'KINDERGARTEN COP',  file: 'samples/arnold/04_not_a_tumor.mp3' },
+        { label: 'YOUR DADDY?',     sub: 'WHAT DOES HE DO',   file: 'samples/arnold/05_who_is_daddy.mp3' },
+        { label: 'HASTA LA VISTA',  sub: 'BABY (T2)',         file: 'samples/arnold/06_hasta_la_vista.mp3' },
+        { label: 'COME WITH ME',    sub: 'IF U WANT TO LIVE', file: 'samples/arnold/07_come_with_me.mp3' },
+        { label: 'AAAAUUUUGH!',     sub: 'ARNOLD SCREAMS',    file: 'samples/arnold/08_arnold_scream.mp3' },
+      ],
+    },
+    nathan: {
+      id: 'nathan',
+      title: 'NATHAN FOR DSP',
+      subtitle: "GRADUATED FROM ONE OF CANADA'S TOP DSP SCHOOLS WITH REALLY GOOD GRADES",
+      freezeLabel: 'THE PLAN?',
+      accent: '#2dd4bf',
+      pads: [
+        { label: 'GOOD GRADES',      sub: 'TOP BUSINESS SCH', file: 'samples/nathan/01_good_grades.mp3' },
+        { label: 'OH, OKAY',         sub: 'DEADPAN LOOP',     file: 'samples/nathan/02_oh_okay.mp3' },
+        { label: 'DOOR CITY',        sub: 'OVER HERE',        file: 'samples/nathan/03_door_city.mp3' },
+        { label: 'I LOVE YOU',       sub: 'AGAIN...',         file: 'samples/nathan/04_i_love_you.mp3' },
+        { label: 'WIZARD OF LONELY', sub: 'NATHAN FOR YOU',   file: 'samples/nathan/05_wizard.mp3' },
+        { label: 'MOTHER EFFIN BEER',sub: 'MAN ZONE',         file: 'samples/nathan/06_mother_effin_beer.mp3' },
+        { label: 'THE PLAN?',        sub: 'PRICE MATCH',      file: 'samples/nathan/07_the_plan.mp3' },
+        { label: 'OH, OKAY #2',      sub: 'MORE AWKWARD',     file: 'samples/nathan/08_oh_okay_montage.mp3' },
+      ],
+    },
+  };
+  const BANK_ORDER = ['room', 'arnold', 'nathan'];
 
   const SLIDERS = [
-    { id: 'drive',  name: 'DRIVE (ADAA1)', accent: '#e63946' },
-    { id: 'bias',   name: 'VHS BIAS',      accent: '#f4a261' },
-    { id: 'cutoff', name: 'SVF CUTOFF',    accent: '#38bdf8' },
-    { id: 'reso',   name: 'SVF RESO (Q)',  accent: '#38bdf8' },
-    { id: 'echo',   name: 'ROOF ECHO',     accent: '#34d399' },
-    { id: 'wobble', name: 'TAPE WOBBLE',   accent: '#f4a261' },
+    { id: 'drive',    name: 'DRIVE (ADAA1)', accent: '#e63946' },
+    { id: 'bias',     name: 'VHS BIAS',      accent: '#f4a261' },
+    { id: 'cutoff',   name: 'SVF CUTOFF',    accent: '#38bdf8' },
+    { id: 'reso',     name: 'SVF RESO (Q)',  accent: '#38bdf8' },
+    { id: 'echo',     name: 'ECHO MIX',      accent: '#34d399' },
+    { id: 'echoTime', name: 'ECHO TIME',     accent: '#34d399' },
+    { id: 'echoFb',   name: 'ECHO FDBK',     accent: '#34d399' },
+    { id: 'wobble',   name: 'WOBBLE',        accent: '#f4a261' },
   ];
 
   const state = {
+    bankId: 'room',
     params: {
       filterEnabled: true,
       filterMode: 0,
@@ -33,45 +80,74 @@
       echoMix: 0.38,
       echoTimeSec: 0.24,
       echoFeedback: 0.48,
+      echoPingPong: false,
       wobbleDepthSec: 0.0016,
       wetMix: 1.0,
       bypass: false,
       pitchRatio: 1.0,
       freeze: false,
       freezeLenSec: 0.105,
+      reverse: false,
     },
     xyPitchNorm: 0.5,
     xyDramaNorm: 0.42,
     activePreset: 1,
     freezeKey: false,
     freezeBtn: false,
+    scopeMode: 'scope', // 'scope' | 'fft'
     trail: Array.from({ length: 24 }, () => ({ x: 0.5, y: 0.42 })),
     scope: new Float32Array(256),
+    fftSmooth: new Float32Array(48),
     meterL: 0,
     meterR: 0,
     voices: 0,
-    cbUs: 0,
+    playSlot: -1,
+    playPos: 0,
+    loopStart: 0,
+    loopEnd: 0,
+    playFreezing: false,
     pdc: 39,
     sr: 48000,
     audioStarted: false,
+    recording: false,
+    recStartMs: 0,
+    recChunksL: [],
+    recChunksR: [],
+    recSr: 48000,
   };
 
   let audioCtx = null;
   let workletNode = null;
   let audioBootPromise = null;
-  let wasmBytesPromise = fetch('room_dsp.wasm').then((r) => {
+
+  const wasmBytesPromise = fetch('room_dsp.wasm').then((r) => {
     if (!r.ok) throw new Error(`Failed to fetch room_dsp.wasm (${r.status})`);
     return r.arrayBuffer();
   });
 
-  // Pre-fetch all 8 MP3 ArrayBuffers immediately (no AudioContext required yet)
-  const rawSamplePromises = PADS.map((p) =>
-    fetch(p.file)
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .catch(() => null)
-  );
-  const padWavePeaks = PADS.map(() => new Float32Array(56));
-  const padSourceKind = PADS.map(() => 'MP3');
+  // Per-bank cache: raw ArrayBuffer promises + decoded { pcm, sampleRate, peaks, kind }
+  const bankCache = {};
+  for (const id of BANK_ORDER) {
+    bankCache[id] = {
+      rawPromises: null,
+      decoded: new Array(8).fill(null),
+      loadedCount: 0,
+    };
+  }
+
+  function ensureBankFetched(bankId) {
+    const cache = bankCache[bankId];
+    if (!cache.rawPromises) {
+      cache.rawPromises = BANKS[bankId].pads.map((p) =>
+        fetch(p.file)
+          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .catch(() => null)
+      );
+    }
+    return cache.rawPromises;
+  }
+
+  const padWavePeaks = Array.from({ length: 8 }, () => new Float32Array(56));
   const padHitTimers = new Array(8).fill(null);
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -161,9 +237,136 @@
     return mono;
   }
 
-  async function ensureAudio() {
+  // ---- Stereo PCM16 WAV encoder ----
+  function encodeWavStereo(chunksL, chunksR, sr) {
+    let totalFrames = 0;
+    for (const c of chunksL) totalFrames += c.length;
+    const dataBytes = totalFrames * 4; // 2 ch * 2 bytes
+    const buf = new ArrayBuffer(44 + dataBytes);
+    const view = new DataView(buf);
+    const writeStr = (off, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataBytes, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 2, true); // stereo
+    view.setUint32(24, Math.round(sr), true);
+    view.setUint32(28, Math.round(sr) * 4, true);
+    view.setUint16(32, 4, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataBytes, true);
+
+    let off = 44;
+    for (let k = 0; k < chunksL.length; k++) {
+      const L = chunksL[k];
+      const R = chunksR[k];
+      for (let i = 0; i < L.length; i++) {
+        const sL = Math.max(-1, Math.min(1, L[i]));
+        const sR = Math.max(-1, Math.min(1, R[i]));
+        view.setInt16(off, sL < 0 ? sL * 0x8000 : sL * 0x7fff, true);
+        view.setInt16(off + 2, sR < 0 ? sR * 0x8000 : sR * 0x7fff, true);
+        off += 4;
+      }
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  function finishWavDownload() {
+    if (state.recChunksL.length === 0) return;
+    const blob = encodeWavStereo(state.recChunksL, state.recChunksR, state.recSr);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `room-dsp-${state.bankId}-remix.wav`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    state.recChunksL = [];
+    state.recChunksR = [];
+    document.getElementById('audio-status').textContent = 'SAVED STEREO WAV REMIX';
+  }
+
+  // ---- Priority-slot decoding & uploading into WASM ----
+  async function decodeAndUploadSlot(bankId, idx) {
+    const cache = bankCache[bankId];
+    const rawPromises = ensureBankFetched(bankId);
+
+    if (!cache.decoded[idx]) {
+      try {
+        const ab = await rawPromises[idx];
+        if (ab && audioCtx) {
+          const decoded = await audioCtx.decodeAudioData(ab.slice(0));
+          const mono = extractNormalizedMono(decoded);
+          cache.decoded[idx] = {
+            pcm: mono,
+            sampleRate: decoded.sampleRate,
+            peaks: computePeaks(mono),
+            kind: 'MP3',
+          };
+        }
+      } catch (_err) {
+        // fall through to synth fallback
+      }
+      if (!cache.decoded[idx]) {
+        const syn = synthesizeFallback(idx, state.sr);
+        cache.decoded[idx] = {
+          pcm: syn,
+          sampleRate: state.sr,
+          peaks: computePeaks(syn),
+          kind: 'SYN',
+        };
+      }
+    }
+
+    const entry = cache.decoded[idx];
+    if (state.bankId === bankId && workletNode) {
+      // Copy buffer so bank cache retains PCM for instant bank re-switching
+      const copy = new Float32Array(entry.pcm);
+      workletNode.port.postMessage(
+        { type: 'load-slot', slotIndex: idx, pcm: copy, sampleRate: entry.sampleRate },
+        [copy.buffer]
+      );
+      padWavePeaks[idx] = entry.peaks;
+      updatePadBadge(idx, entry.kind, entry.kind === 'SYN');
+      drawPadWaveform(idx);
+    }
+  }
+
+  async function loadBankIntoWorklet(bankId, prioritySlot = -1) {
+    const indices = [0, 1, 2, 3, 4, 5, 6, 7];
+    if (prioritySlot >= 0 && prioritySlot < 8) {
+      await decodeAndUploadSlot(bankId, prioritySlot);
+      // Decode remaining 7 concurrently without blocking the first trigger
+      const rest = indices.filter((i) => i !== prioritySlot);
+      Promise.all(rest.map((i) => decodeAndUploadSlot(bankId, i))).then(() => {
+        if (state.bankId === bankId) {
+          const mp3Count = bankCache[bankId].decoded.filter((d) => d && d.kind === 'MP3').length;
+          document.getElementById('audio-status').textContent =
+            `WASM LIVE (${BANKS[bankId].id.toUpperCase()} ${mp3Count}/8 READY)`;
+        }
+      });
+    } else {
+      await Promise.all(indices.map((i) => decodeAndUploadSlot(bankId, i)));
+      if (state.bankId === bankId) {
+        const mp3Count = bankCache[bankId].decoded.filter((d) => d && d.kind === 'MP3').length;
+        document.getElementById('audio-status').textContent =
+          `WASM LIVE (${BANKS[bankId].id.toUpperCase()} ${mp3Count}/8 READY)`;
+      }
+    }
+  }
+
+  async function ensureAudio(prioritySlot = -1) {
     if (audioCtx && workletNode) {
       if (audioCtx.state === 'suspended') await audioCtx.resume();
+      if (prioritySlot >= 0 && !bankCache[state.bankId].decoded[prioritySlot]) {
+        await decodeAndUploadSlot(state.bankId, prioritySlot);
+      }
       return;
     }
     if (audioBootPromise) {
@@ -199,54 +402,34 @@
           state.pdc = m.pdc;
           state.audioStarted = true;
           syncParamsToWorklet();
-          statusEl.textContent = 'WASM ENGINE LIVE';
         } else if (m.type === 'telemetry') {
-          state.meterL = Math.max(m.peakL, state.meterL * 0.82);
-          state.meterR = Math.max(m.peakR, state.meterR * 0.82);
+          state.meterL = Math.max(m.peakL, state.meterL * 0.80);
+          state.meterR = Math.max(m.peakR, state.meterR * 0.80);
           state.voices = m.voices;
-          state.cbUs = m.cbUs;
-          if (m.scope) state.scope = m.scope;
+          state.playSlot = m.playSlot;
+          state.playPos = m.playPos;
+          state.loopStart = m.loopStart;
+          state.loopEnd = m.loopEnd;
+          state.playFreezing = m.freezing;
+          if (m.scope) {
+            state.scope.set(m.scope);
+            // Recycle buffer back to AudioWorklet for zero-alloc steady state
+            workletNode.port.postMessage({ type: 'recycle-scope', buf: m.scope }, [m.scope.buffer]);
+          }
+        } else if (m.type === 'rec-chunk') {
+          state.recSr = m.sampleRate || state.sr;
+          state.recChunksL.push(m.left);
+          state.recChunksR.push(m.right);
+          if (m.done) finishWavDownload();
+        } else if (m.type === 'rec-done') {
+          finishWavDownload();
         } else if (m.type === 'error') {
           statusEl.textContent = `WASM ERROR: ${m.message}`;
         }
       };
 
       syncParamsToWorklet();
-
-      // Decode & upload all 8 Tommy Wiseau samples into WASM linear memory
-      const bufs = await Promise.all(rawSamplePromises);
-      let loaded = 0;
-      await Promise.all(bufs.map(async (ab, idx) => {
-        try {
-          if (ab) {
-            const decoded = await audioCtx.decodeAudioData(ab.slice(0));
-            const mono = extractNormalizedMono(decoded);
-            padWavePeaks[idx] = computePeaks(mono);
-            padSourceKind[idx] = 'MP3';
-            workletNode.port.postMessage(
-              { type: 'load-slot', slotIndex: idx, pcm: mono, sampleRate: decoded.sampleRate },
-              [mono.buffer]
-            );
-            loaded++;
-            drawPadWaveform(idx);
-            updatePadBadge(idx, 'MP3', false);
-            return;
-          }
-        } catch (_err) {
-          // fall through to formant synth fallback
-        }
-        const syn = synthesizeFallback(idx, state.sr);
-        padWavePeaks[idx] = computePeaks(syn);
-        padSourceKind[idx] = 'SYN';
-        workletNode.port.postMessage(
-          { type: 'load-slot', slotIndex: idx, pcm: syn, sampleRate: state.sr },
-          [syn.buffer]
-        );
-        drawPadWaveform(idx);
-        updatePadBadge(idx, 'SYN', true);
-      }));
-
-      statusEl.textContent = `WASM LIVE (${loaded}/8 CLIPS READY)`;
+      await loadBankIntoWorklet(state.bankId, prioritySlot);
     })();
 
     await audioBootPromise;
@@ -264,7 +447,7 @@
   async function triggerPad(idx) {
     if (idx < 0 || idx >= 8) return;
     flashPad(idx);
-    await ensureAudio();
+    await ensureAudio(idx);
     if (workletNode) {
       workletNode.port.postMessage({ type: 'trigger', padIndex: idx, velocity: 1.0 });
     }
@@ -272,6 +455,69 @@
 
   function stopVoices() {
     if (workletNode) workletNode.port.postMessage({ type: 'stop' });
+  }
+
+  async function selectBank(bankId) {
+    if (!BANKS[bankId]) return;
+    state.bankId = bankId;
+    const bank = BANKS[bankId];
+    document.body.dataset.bank = bankId;
+    document.getElementById('brand-title').textContent = bank.title;
+    document.getElementById('brand-sub').textContent = bank.subtitle;
+    document.getElementById('freeze-title').textContent = bank.freezeLabel;
+
+    document.querySelectorAll('.bank-tab').forEach((tab) => {
+      const active = tab.dataset.bank === bankId;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    stopVoices();
+    state.playSlot = -1;
+
+    bank.pads.forEach((pad, idx) => {
+      const el = padEls[idx];
+      if (!el) return;
+      el.querySelector('.pad-title').textContent = pad.label;
+      el.querySelector('.pad-sub').textContent = pad.sub;
+      const cached = bankCache[bankId].decoded[idx];
+      if (cached) {
+        padWavePeaks[idx] = cached.peaks;
+        updatePadBadge(idx, cached.kind, cached.kind === 'SYN');
+      } else {
+        setPlaceholderPeaks(idx, bankId);
+        updatePadBadge(idx, 'MP3', false);
+      }
+      drawPadWaveform(idx);
+    });
+
+    ensureBankFetched(bankId);
+    scheduleUrlSync();
+
+    if (audioCtx && workletNode) {
+      document.getElementById('audio-status').textContent = `LOADING ${bank.title}...`;
+      await loadBankIntoWorklet(bankId);
+    } else {
+      document.getElementById('audio-status').textContent = `${bank.title} READY - CLICK ANY PAD`;
+    }
+  }
+
+  async function toggleRecording() {
+    await ensureAudio();
+    if (!state.recording) {
+      state.recording = true;
+      state.recStartMs = performance.now();
+      state.recChunksL = [];
+      state.recChunksR = [];
+      workletNode.port.postMessage({ type: 'rec-start' });
+      document.getElementById('btn-rec').classList.add('is-recording');
+    } else {
+      state.recording = false;
+      workletNode.port.postMessage({ type: 'rec-stop' });
+      const recBtn = document.getElementById('btn-rec');
+      recBtn.classList.remove('is-recording');
+      recBtn.textContent = '[X] REC WAV';
+    }
   }
 
   function applyXyToParams() {
@@ -311,7 +557,9 @@
       p.echoMix = 0;
       p.echoTimeSec = 0.22;
       p.echoFeedback = 0.35;
+      p.echoPingPong = false;
       p.wobbleDepthSec = 0;
+      p.reverse = false;
     } else if (id === 1) {
       state.xyPitchNorm = 0.5;
       state.xyDramaNorm = 0.42;
@@ -326,7 +574,9 @@
       p.echoMix = 0.38;
       p.echoTimeSec = 0.24;
       p.echoFeedback = 0.48;
+      p.echoPingPong = true;
       p.wobbleDepthSec = 0.0016;
+      p.reverse = false;
     } else if (id === 2) {
       state.xyPitchNorm = pitchToNorm(0.56);
       state.xyDramaNorm = 0.85;
@@ -341,7 +591,9 @@
       p.echoMix = 0.58;
       p.echoTimeSec = 0.31;
       p.echoFeedback = 0.62;
+      p.echoPingPong = true;
       p.wobbleDepthSec = 0.0028;
+      p.reverse = false;
     } else {
       state.xyPitchNorm = pitchToNorm(1.48);
       state.xyDramaNorm = 0.65;
@@ -356,7 +608,9 @@
       p.echoMix = 0.50;
       p.echoTimeSec = 0.11;
       p.echoFeedback = 0.58;
+      p.echoPingPong = true;
       p.wobbleDepthSec = 0.0032;
+      p.reverse = false;
     }
     p.freezeLenSec = 0.040 + 0.130 * (1.0 - state.xyPitchNorm);
     state.trail.forEach((pt) => { pt.x = state.xyPitchNorm; pt.y = state.xyDramaNorm; });
@@ -383,6 +637,7 @@
     urlTimer = setTimeout(() => {
       const p = state.params;
       const q = new URLSearchParams({
+        bank: state.bankId,
         pitch: p.pitchRatio.toFixed(2),
         drive: p.drive.toFixed(2),
         bias: p.vhsBias.toFixed(2),
@@ -390,6 +645,10 @@
         q: p.resonanceQ.toFixed(2),
         fm: p.filterEnabled ? String(p.filterMode) : 'off',
         echo: p.echoMix.toFixed(2),
+        et: Math.round(p.echoTimeSec * 1000).toString(),
+        efb: p.echoFeedback.toFixed(2),
+        pp: p.echoPingPong ? '1' : '0',
+        rev: p.reverse ? '1' : '0',
         wob: (p.wobbleDepthSec * 1000).toFixed(2),
       });
       history.replaceState(null, '', `#${q.toString()}`);
@@ -397,27 +656,36 @@
   }
 
   function loadFromUrlHash() {
-    if (!location.hash || location.hash.length < 2) return;
-    const q = new URLSearchParams(location.hash.slice(1));
+    const searchQ = new URLSearchParams(location.search);
+    const hashQ = location.hash.length > 1 ? new URLSearchParams(location.hash.slice(1)) : new URLSearchParams();
+    const initialBank = hashQ.get('bank') || searchQ.get('bank');
+    if (initialBank && BANKS[initialBank]) {
+      state.bankId = initialBank;
+    }
+    if (location.hash.length < 2) return;
     const p = state.params;
-    if (q.has('pitch')) {
-      p.pitchRatio = clamp(parseFloat(q.get('pitch')) || 1.0, 0.25, 2.5);
+    if (hashQ.has('pitch')) {
+      p.pitchRatio = clamp(parseFloat(hashQ.get('pitch')) || 1.0, 0.25, 2.5);
       state.xyPitchNorm = pitchToNorm(p.pitchRatio);
     }
-    if (q.has('drive')) {
-      p.drive = clamp(parseFloat(q.get('drive')) || 0, 0, 1);
+    if (hashQ.has('drive')) {
+      p.drive = clamp(parseFloat(hashQ.get('drive')) || 0, 0, 1);
       state.xyDramaNorm = p.drive;
     }
-    if (q.has('bias')) p.vhsBias = clamp(parseFloat(q.get('bias')) || 0, 0, 0.35);
-    if (q.has('fc')) p.cutoffHz = clamp(parseFloat(q.get('fc')) || 3800, 60, 16000);
-    if (q.has('q')) p.resonanceQ = clamp(parseFloat(q.get('q')) || 1.8, 0.5, 10.0);
-    if (q.has('fm')) {
-      const fm = q.get('fm');
+    if (hashQ.has('bias')) p.vhsBias = clamp(parseFloat(hashQ.get('bias')) || 0, 0, 0.35);
+    if (hashQ.has('fc')) p.cutoffHz = clamp(parseFloat(hashQ.get('fc')) || 3800, 60, 16000);
+    if (hashQ.has('q')) p.resonanceQ = clamp(parseFloat(hashQ.get('q')) || 1.8, 0.5, 10.0);
+    if (hashQ.has('fm')) {
+      const fm = hashQ.get('fm');
       if (fm === 'off') p.filterEnabled = false;
       else { p.filterEnabled = true; p.filterMode = clamp(parseInt(fm, 10) || 0, 0, 2); }
     }
-    if (q.has('echo')) p.echoMix = clamp(parseFloat(q.get('echo')) || 0, 0, 1);
-    if (q.has('wob')) p.wobbleDepthSec = clamp((parseFloat(q.get('wob')) || 0) / 1000, 0, 0.004);
+    if (hashQ.has('echo')) p.echoMix = clamp(parseFloat(hashQ.get('echo')) || 0, 0, 1);
+    if (hashQ.has('et')) p.echoTimeSec = clamp((parseFloat(hashQ.get('et')) || 240) / 1000, 0.015, 0.8);
+    if (hashQ.has('efb')) p.echoFeedback = clamp(parseFloat(hashQ.get('efb')) || 0.48, 0, 0.85);
+    if (hashQ.has('pp')) p.echoPingPong = hashQ.get('pp') === '1';
+    if (hashQ.has('rev')) p.reverse = hashQ.get('rev') === '1';
+    if (hashQ.has('wob')) p.wobbleDepthSec = clamp((parseFloat(hashQ.get('wob')) || 0) / 1000, 0, 0.004);
     state.activePreset = -1;
   }
 
@@ -426,7 +694,18 @@
   const padEls = [];
   const padCanvases = [];
 
-  PADS.forEach((pad, idx) => {
+  function setPlaceholderPeaks(idx, bankId) {
+    const seed = BANK_ORDER.indexOf(bankId) * 3.1 + idx * 1.7;
+    const peaks = new Float32Array(56);
+    for (let i = 0; i < peaks.length; i++) {
+      const u = i / peaks.length;
+      peaks[i] = Math.sin(Math.PI * u) * (0.30 + 0.60 * Math.abs(Math.sin(u * (8 + seed))));
+    }
+    padWavePeaks[idx] = peaks;
+  }
+
+  for (let idx = 0; idx < 8; idx++) {
+    const pad = BANKS.room.pads[idx];
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'pad';
@@ -444,7 +723,6 @@
       triggerPad(idx);
     });
 
-    // Drag & drop custom WAV/MP3 onto any pad
     btn.addEventListener('dragover', (e) => {
       e.preventDefault();
       btn.classList.add('is-drop');
@@ -460,11 +738,19 @@
         const ab = await file.arrayBuffer();
         const decoded = await audioCtx.decodeAudioData(ab);
         const mono = extractNormalizedMono(decoded);
-        padWavePeaks[idx] = computePeaks(mono);
+        const peaks = computePeaks(mono);
+        bankCache[state.bankId].decoded[idx] = {
+          pcm: mono,
+          sampleRate: decoded.sampleRate,
+          peaks,
+          kind: 'USR',
+        };
+        const copy = new Float32Array(mono);
         workletNode.port.postMessage(
-          { type: 'load-slot', slotIndex: idx, pcm: mono, sampleRate: decoded.sampleRate },
-          [mono.buffer]
+          { type: 'load-slot', slotIndex: idx, pcm: copy, sampleRate: decoded.sampleRate },
+          [copy.buffer]
         );
+        padWavePeaks[idx] = peaks;
         btn.querySelector('.pad-title').textContent = file.name.replace(/\.[^.]+$/, '').toUpperCase().slice(0, 16);
         btn.querySelector('.pad-sub').textContent = 'CUSTOM DROP';
         updatePadBadge(idx, 'USR', false);
@@ -478,7 +764,8 @@
     padGrid.appendChild(btn);
     padEls.push(btn);
     padCanvases.push(btn.querySelector('canvas'));
-  });
+    setPlaceholderPeaks(idx, 'room');
+  }
 
   function updatePadBadge(idx, text, isSynth) {
     const el = document.getElementById(`pad-src-${idx}`);
@@ -496,7 +783,7 @@
     padHitTimers[idx] = setTimeout(() => {
       el.classList.remove('is-hit');
       drawPadWaveform(idx, false);
-    }, 340);
+    }, 300);
   }
 
   function drawPadWaveform(idx, hot = false) {
@@ -508,10 +795,22 @@
     ctx.fillStyle = '#0c0e15';
     ctx.fillRect(0, 0, w, h);
 
+    const accent = BANKS[state.bankId].accent;
+    const isPlaying = state.playSlot === idx;
+    if (isPlaying && state.playFreezing) {
+      const x0 = clamp(state.loopStart, 0, 1) * w;
+      const x1 = clamp(state.loopEnd, 0, 1) * w;
+      ctx.fillStyle = 'rgba(244, 162, 97, 0.24)';
+      ctx.fillRect(x0, 0, Math.max(4, x1 - x0), h);
+      ctx.strokeStyle = '#f4a261';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x0 + 0.5, 0.5, Math.max(4, x1 - x0) - 1, h - 1);
+    }
+
     const peaks = padWavePeaks[idx];
     const mid = h * 0.5;
     const step = w / peaks.length;
-    ctx.strokeStyle = hot ? '#f4a261' : '#e63946';
+    ctx.strokeStyle = hot ? '#f4a261' : accent;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     for (let i = 0; i < peaks.length; i++) {
@@ -521,17 +820,17 @@
       ctx.lineTo(x, mid + amp);
     }
     ctx.stroke();
-  }
 
-  // Draw synthetic placeholder waveforms immediately before audio unlock
-  PADS.forEach((_, idx) => {
-    const peaks = padWavePeaks[idx];
-    for (let i = 0; i < peaks.length; i++) {
-      const u = i / peaks.length;
-      peaks[i] = Math.sin(Math.PI * u) * (0.35 + 0.55 * Math.abs(Math.sin(u * (9 + idx * 1.7))));
+    if (isPlaying) {
+      const px = clamp(state.playPos, 0, 1) * w;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px, h);
+      ctx.stroke();
     }
-    drawPadWaveform(idx);
-  });
+  }
 
   // ---- Build Sliders ----
   const sliderGrid = document.getElementById('slider-grid');
@@ -556,12 +855,14 @@
       const v = clamp((clientX - rect.left) / rect.width, 0, 1);
       const p = state.params;
       switch (spec.id) {
-        case 'drive':  p.drive = v; state.xyDramaNorm = v; break;
-        case 'bias':   p.vhsBias = v * 0.35; break;
-        case 'cutoff': p.cutoffHz = normToCutoff(v); p.filterEnabled = true; break;
-        case 'reso':   p.resonanceQ = 0.5 + v * 9.5; p.filterEnabled = true; break;
-        case 'echo':   p.echoMix = v; break;
-        case 'wobble': p.wobbleDepthSec = v * 0.004; break;
+        case 'drive':    p.drive = v; state.xyDramaNorm = v; break;
+        case 'bias':     p.vhsBias = v * 0.35; break;
+        case 'cutoff':   p.cutoffHz = normToCutoff(v); p.filterEnabled = true; break;
+        case 'reso':     p.resonanceQ = 0.5 + v * 9.5; p.filterEnabled = true; break;
+        case 'echo':     p.echoMix = v; break;
+        case 'echoTime': p.echoTimeSec = 0.015 + v * 0.785; break;
+        case 'echoFb':   p.echoFeedback = v * 0.85; break;
+        case 'wobble':   p.wobbleDepthSec = v * 0.004; break;
       }
       state.activePreset = -1;
       syncParamsToWorklet();
@@ -586,8 +887,16 @@
   const btnBypass = document.getElementById('btn-bypass');
   const btnStop = document.getElementById('btn-stop');
   const btnFilter = document.getElementById('btn-filter');
+  const btnReverse = document.getElementById('btn-reverse');
+  const btnPingPong = document.getElementById('btn-pingpong');
+  const btnRec = document.getElementById('btn-rec');
+  const btnScopeMode = document.getElementById('btn-scope-mode');
   const presetBtns = Array.from(document.querySelectorAll('.preset-btn'));
   const helpModal = document.getElementById('help-modal');
+
+  document.querySelectorAll('.bank-tab').forEach((tab) => {
+    tab.addEventListener('click', () => selectBank(tab.dataset.bank));
+  });
 
   btnFreeze.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -614,6 +923,25 @@
     ensureAudio();
     cycleFilterMode();
   });
+  btnReverse.addEventListener('click', () => {
+    ensureAudio();
+    state.params.reverse = !state.params.reverse;
+    syncParamsToWorklet();
+  });
+  btnPingPong.addEventListener('click', () => {
+    ensureAudio();
+    state.params.echoPingPong = !state.params.echoPingPong;
+    syncParamsToWorklet();
+  });
+  btnRec.addEventListener('click', () => toggleRecording());
+
+  function toggleScopeMode() {
+    state.scopeMode = state.scopeMode === 'scope' ? 'fft' : 'scope';
+    document.getElementById('scope-title').textContent =
+      state.scopeMode === 'scope' ? 'REAL-TIME WASM OSCILLOSCOPE' : 'REAL-TIME LOG-FFT SPECTRUM';
+  }
+  btnScopeMode.addEventListener('click', toggleScopeMode);
+
   presetBtns.forEach((b) => {
     b.addEventListener('click', () => {
       ensureAudio();
@@ -631,11 +959,12 @@
     if (e.target === helpModal) helpModal.hidden = true;
   });
 
-  // ---- XY Pad ----
+  // ---- XY Pad & Scope ----
   const xyCanvas = document.getElementById('xy-canvas');
   const xyCtx = xyCanvas.getContext('2d');
   const scopeCanvas = document.getElementById('scope-canvas');
   const scopeCtx = scopeCanvas.getContext('2d');
+  scopeCanvas.addEventListener('click', toggleScopeMode);
 
   function updateXyFromPointer(e) {
     const rect = xyCanvas.getBoundingClientRect();
@@ -688,6 +1017,12 @@
       ensureAudio();
       state.freezeKey = true;
       syncParamsToWorklet();
+    } else if (e.key === '[') {
+      const idx = (BANK_ORDER.indexOf(state.bankId) + BANK_ORDER.length - 1) % BANK_ORDER.length;
+      selectBank(BANK_ORDER[idx]);
+    } else if (e.key === ']') {
+      const idx = (BANK_ORDER.indexOf(state.bankId) + 1) % BANK_ORDER.length;
+      selectBank(BANK_ORDER[idx]);
     } else if (e.key === 'b' || e.key === 'B') {
       ensureAudio();
       state.params.bypass = !state.params.bypass;
@@ -701,6 +1036,18 @@
     } else if (e.key === 'f' || e.key === 'F') {
       ensureAudio();
       cycleFilterMode();
+    } else if (e.key === 'v' || e.key === 'V') {
+      ensureAudio();
+      state.params.reverse = !state.params.reverse;
+      syncParamsToWorklet();
+    } else if (e.key === 'p' || e.key === 'P') {
+      ensureAudio();
+      state.params.echoPingPong = !state.params.echoPingPong;
+      syncParamsToWorklet();
+    } else if (e.key === 's' || e.key === 'S') {
+      toggleScopeMode();
+    } else if (e.key === 'x' || e.key === 'X') {
+      toggleRecording();
     } else if (e.key === 'q' || e.key === 'Q') {
       ensureAudio();
       applyPreset(0);
@@ -723,6 +1070,67 @@
     }
   });
 
+  // ---- Radix-2 Cooley-Tukey FFT (256-pt, main-thread visualization only) ----
+  const fftRe = new Float32Array(256);
+  const fftIm = new Float32Array(256);
+  const hannWin = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    hannWin[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / 255));
+  }
+
+  function computeFftMagnitudes(samples) {
+    const N = 256;
+    for (let i = 0; i < N; i++) {
+      fftRe[i] = samples[i] * hannWin[i];
+      fftIm[i] = 0;
+    }
+    // Bit-reversal permutation
+    for (let i = 1, j = 0; i < N; i++) {
+      let bit = N >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        const tr = fftRe[i]; fftRe[i] = fftRe[j]; fftRe[j] = tr;
+      }
+    }
+    for (let len = 2; len <= N; len <<= 1) {
+      const ang = (-2 * Math.PI) / len;
+      const wRe = Math.cos(ang);
+      const wIm = Math.sin(ang);
+      for (let i = 0; i < N; i += len) {
+        let cRe = 1, cIm = 0;
+        const half = len >> 1;
+        for (let k = 0; k < half; k++) {
+          const uRe = fftRe[i + k], uIm = fftIm[i + k];
+          const vRe = fftRe[i + k + half] * cRe - fftIm[i + k + half] * cIm;
+          const vIm = fftRe[i + k + half] * cIm + fftIm[i + k + half] * cRe;
+          fftRe[i + k] = uRe + vRe;
+          fftIm[i + k] = uIm + vIm;
+          fftRe[i + k + half] = uRe - vRe;
+          fftIm[i + k + half] = uIm - vIm;
+          const nRe = cRe * wRe - cIm * wIm;
+          cIm = cRe * wIm + cIm * wRe;
+          cRe = nRe;
+        }
+      }
+    }
+    // Map 128 linear bins (effective decimated Fs = sr/4 ~ 12 kHz) to 48 log-spaced visual bars
+    const bars = state.fftSmooth;
+    const nBars = bars.length;
+    for (let b = 0; b < nBars; b++) {
+      const f0 = Math.floor(Math.pow(127, b / nBars));
+      const f1 = Math.max(f0 + 1, Math.floor(Math.pow(127, (b + 1) / nBars)));
+      let peak = 0;
+      for (let k = Math.max(1, f0); k < Math.min(128, f1 + 1); k++) {
+        const mag = Math.hypot(fftRe[k], fftIm[k]) / 64.0;
+        if (mag > peak) peak = mag;
+      }
+      const db = 20 * Math.log10(Math.max(peak, 1e-4));
+      const norm = clamp((db + 66) / 66, 0, 1);
+      bars[b] = Math.max(norm, bars[b] * 0.84);
+    }
+  }
+
   // ---- UI Sync & Render Loop ----
   function updateUiControls() {
     const p = state.params;
@@ -731,13 +1139,19 @@
     document.getElementById('freeze-ms').textContent = Math.round(p.freezeLenSec * 1000);
 
     btnBypass.classList.toggle('is-amber', p.bypass);
-    btnBypass.textContent = p.bypass ? '[B] BYPASSED (PDC ON)' : '[B] BYPASS (10MS XFADE)';
+    btnBypass.textContent = p.bypass ? '[B] BYPASSED' : '[B] BYPASS';
 
-    const modeNames = ['LOWPASS', 'BANDPASS', 'HIGHPASS'];
+    const modeNames = ['LP', 'BP', 'HP'];
     btnFilter.classList.toggle('is-cyan', p.filterEnabled);
     btnFilter.textContent = p.filterEnabled
-      ? `[F] ZDF-SVF: ${modeNames[p.filterMode] || 'LOWPASS'}`
-      : '[F] ZDF-SVF: OFF';
+      ? `[F] SVF: ${modeNames[p.filterMode] || 'LP'}`
+      : '[F] SVF: OFF';
+
+    btnReverse.classList.toggle('is-accent', p.reverse);
+    btnReverse.textContent = p.reverse ? '[V] REV: ON' : '[V] REVERSE';
+
+    btnPingPong.classList.toggle('is-mint', p.echoPingPong);
+    btnPingPong.textContent = p.echoPingPong ? '[P] PING: ON' : '[P] PING-PONG';
 
     presetBtns.forEach((b) => {
       b.classList.toggle('is-active', parseInt(b.dataset.preset, 10) === state.activePreset);
@@ -745,28 +1159,30 @@
 
     const g = 1.0 + 7.0 * p.drive;
     document.getElementById('xy-readout').textContent =
-      `PITCH ${p.pitchRatio.toFixed(2)}X | DRIVE G=${g.toFixed(1)} | CUTOFF ${Math.round(p.cutoffHz)} HZ`;
+      `PITCH ${p.pitchRatio.toFixed(2)}X | DRIVE G=${g.toFixed(1)} | CUTOFF ${Math.round(p.cutoffHz)} HZ${p.reverse ? ' | REV' : ''}`;
 
     const setS = (id, norm, label) => {
       const ref = sliderRefs[id];
       ref.fill.style.width = `calc(${(clamp(norm, 0, 1) * 100).toFixed(1)}% - 4px)`;
       ref.valEl.textContent = label;
     };
-    setS('drive',  p.drive, `G=${g.toFixed(1)} (${Math.round(p.drive * 100)}%)`);
-    setS('bias',   p.vhsBias / 0.35, `${Math.round((p.vhsBias / 0.35) * 100)}% ASYM`);
-    setS('cutoff', cutoffToNorm(p.cutoffHz), `${Math.round(p.cutoffHz)} HZ`);
-    setS('reso',   (p.resonanceQ - 0.5) / 9.5, `Q = ${p.resonanceQ.toFixed(2)}`);
-    setS('echo',   p.echoMix, `${Math.round(p.echoMix * 100)}% (${Math.round(p.echoTimeSec * 1000)}MS)`);
-    setS('wobble', p.wobbleDepthSec / 0.004, `${(p.wobbleDepthSec * 1000).toFixed(2)} MS`);
+    setS('drive',    p.drive, `G=${g.toFixed(1)} (${Math.round(p.drive * 100)}%)`);
+    setS('bias',     p.vhsBias / 0.35, `${Math.round((p.vhsBias / 0.35) * 100)}% ASYM`);
+    setS('cutoff',   cutoffToNorm(p.cutoffHz), `${Math.round(p.cutoffHz)} HZ`);
+    setS('reso',     (p.resonanceQ - 0.5) / 9.5, `Q = ${p.resonanceQ.toFixed(2)}`);
+    setS('echo',     p.echoMix, `${Math.round(p.echoMix * 100)}%`);
+    setS('echoTime', (p.echoTimeSec - 0.015) / 0.785, `${Math.round(p.echoTimeSec * 1000)} MS`);
+    setS('echoFb',   p.echoFeedback / 0.85, `${Math.round(p.echoFeedback * 100)}%`);
+    setS('wobble',   p.wobbleDepthSec / 0.004, `${(p.wobbleDepthSec * 1000).toFixed(2)} MS`);
   }
 
   function renderXy() {
     const w = xyCanvas.width;
     const h = xyCanvas.height;
+    const accent = BANKS[state.bankId].accent;
     xyCtx.fillStyle = '#0c0e15';
     xyCtx.fillRect(0, 0, w, h);
 
-    // Grid
     xyCtx.strokeStyle = '#222838';
     xyCtx.lineWidth = 1;
     xyCtx.beginPath();
@@ -778,32 +1194,30 @@
     }
     xyCtx.stroke();
 
-    // 1.0x pitch centerline
     xyCtx.strokeStyle = 'rgba(244, 162, 97, 0.35)';
     xyCtx.beginPath();
     xyCtx.moveTo(w * 0.5, 0);
     xyCtx.lineTo(w * 0.5, h);
     xyCtx.stroke();
 
-    // Corner labels
     xyCtx.font = '700 11px ui-monospace, monospace';
-    xyCtx.fillStyle = '#e63946';
+    xyCtx.fillStyle = accent;
     xyCtx.fillText('MAX DRAMA (VHS + ECHO)', 10, 18);
     xyCtx.fillStyle = '#8e98b2';
     xyCtx.fillText('0.25X DEMON', 10, h - 10);
     xyCtx.fillText('2.5X CHIPMUNK', w - 102, h - 10);
 
-    // Trail
     state.trail.shift();
     state.trail.push({ x: state.xyPitchNorm, y: state.xyDramaNorm });
     for (let i = 0; i < state.trail.length; i++) {
       const pt = state.trail[i];
-      const alpha = (i + 1) / state.trail.length;
-      xyCtx.fillStyle = `rgba(230, 57, 70, ${(alpha * 0.55).toFixed(2)})`;
+      const alpha = ((i + 1) / state.trail.length) * 0.55;
+      xyCtx.globalAlpha = alpha;
+      xyCtx.fillStyle = accent;
       xyCtx.fillRect(pt.x * w - 3, (1 - pt.y) * h - 3, 6, 6);
     }
+    xyCtx.globalAlpha = 1;
 
-    // Active reticle
     const rx = state.xyPitchNorm * w;
     const ry = (1 - state.xyDramaNorm) * h;
     xyCtx.strokeStyle = 'rgba(244, 162, 97, 0.55)';
@@ -812,20 +1226,19 @@
     xyCtx.moveTo(rx, 0); xyCtx.lineTo(rx, h);
     xyCtx.stroke();
 
-    xyCtx.fillStyle = '#e63946';
+    xyCtx.fillStyle = accent;
     xyCtx.fillRect(rx - 8, ry - 8, 16, 16);
     xyCtx.strokeStyle = '#f4a261';
     xyCtx.lineWidth = 2;
     xyCtx.strokeRect(rx - 9, ry - 9, 18, 18);
   }
 
-  function renderScope() {
+  function renderScopeOrFft() {
     const w = scopeCanvas.width;
     const h = scopeCanvas.height;
     scopeCtx.fillStyle = '#0a0e14';
     scopeCtx.fillRect(0, 0, w, h);
 
-    // Subtle CRT scanlines
     scopeCtx.strokeStyle = 'rgba(28, 40, 58, 0.55)';
     scopeCtx.lineWidth = 1;
     scopeCtx.beginPath();
@@ -835,6 +1248,27 @@
     }
     scopeCtx.stroke();
 
+    if (state.scopeMode === 'fft') {
+      computeFftMagnitudes(state.scope);
+      const bars = state.fftSmooth;
+      const bw = w / bars.length;
+      const accent = BANKS[state.bankId].accent;
+      for (let i = 0; i < bars.length; i++) {
+        const bh = bars[i] * (h - 14);
+        const x = i * bw + 1;
+        scopeCtx.fillStyle = i > bars.length * 0.65 ? accent : '#38bdf8';
+        scopeCtx.fillRect(x, h - bh, Math.max(2, bw - 2), bh);
+        scopeCtx.fillStyle = '#f4a261';
+        scopeCtx.fillRect(x, h - bh - 2, Math.max(2, bw - 2), 2);
+      }
+      scopeCtx.font = '700 10px ui-monospace, monospace';
+      scopeCtx.fillStyle = '#8e98b2';
+      scopeCtx.fillText('100HZ', 6, 12);
+      scopeCtx.fillText('1KHZ', w * 0.44, 12);
+      scopeCtx.fillText('6KHZ', w - 34, 12);
+      return;
+    }
+
     const mid = h * 0.5;
     scopeCtx.strokeStyle = 'rgba(56, 86, 118, 0.7)';
     scopeCtx.beginPath();
@@ -842,7 +1276,6 @@
     scopeCtx.lineTo(w, mid);
     scopeCtx.stroke();
 
-    // Waveform
     const buf = state.scope;
     scopeCtx.strokeStyle = '#38bdf8';
     scopeCtx.lineWidth = 1.6;
@@ -860,41 +1293,48 @@
   const meterREl = document.getElementById('meter-r');
   const telemTextEl = document.getElementById('telem-text');
   const voiceCountEl = document.getElementById('voice-count');
+  let lastPlaySlot = -1;
 
   function setMeter(el, lvl) {
     const pct = clamp(lvl, 0, 1) * 100;
     el.style.width = `${pct.toFixed(1)}%`;
-    el.style.background = lvl > 0.92 ? '#e63946' : (lvl > 0.65 ? '#f4a261' : '#34d399');
+    el.style.background = lvl > 0.90 ? '#e63946' : (lvl > 0.65 ? '#f4a261' : '#34d399');
   }
 
   function tick() {
-    state.meterL *= 0.92;
-    state.meterR *= 0.92;
+    state.meterL *= 0.90;
+    state.meterR *= 0.90;
     setMeter(meterLEl, state.meterL);
     setMeter(meterREl, state.meterR);
 
     if (state.audioStarted) {
-      const budgetUs = (128 / state.sr) * 1e6;
-      const cbPart = state.cbUs > 0 ? `RT ${Math.round(state.cbUs)}/${Math.round(budgetUs)}US` : `QUANTUM 128`;
-      telemTextEl.textContent = `${(state.sr / 1000).toFixed(1)} KHZ | PDC ${state.pdc} | 8X ADAA1 | ${cbPart}`;
+      telemTextEl.textContent = `${(state.sr / 1000).toFixed(1)} KHZ | PDC ${state.pdc} | 8X ADAA1 | O(1) LIMITER`;
     }
     voiceCountEl.textContent = `VOICES: ${state.voices}/4`;
 
+    if (state.recording) {
+      const sec = ((performance.now() - state.recStartMs) * 0.001).toFixed(1);
+      btnRec.textContent = `REC ${sec}S (STOP)`;
+    }
+
+    // Repaint live playhead / freeze bracket on active pad (and clear previous active pad)
+    if (lastPlaySlot !== state.playSlot && lastPlaySlot >= 0) {
+      padEls[lastPlaySlot].classList.remove('is-playing');
+      drawPadWaveform(lastPlaySlot);
+    }
+    if (state.playSlot >= 0) {
+      padEls[state.playSlot].classList.add('is-playing');
+      drawPadWaveform(state.playSlot);
+    }
+    lastPlaySlot = state.playSlot;
+
     renderXy();
-    renderScope();
+    renderScopeOrFft();
     requestAnimationFrame(tick);
   }
 
-  // Kick off prefetch status & UI
-  Promise.all(rawSamplePromises).then((bufs) => {
-    const okCount = bufs.filter(Boolean).length;
-    if (!state.audioStarted) {
-      document.getElementById('audio-status').textContent =
-        okCount === 8 ? '8/8 CLIPS CACHED - CLICK ANY PAD' : `${okCount}/8 CLIPS + SYNTH FALLBACK`;
-    }
-  });
-
   loadFromUrlHash();
+  selectBank(state.bankId);
   updateUiControls();
   requestAnimationFrame(tick);
 })();

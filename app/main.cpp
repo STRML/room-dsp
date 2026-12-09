@@ -399,6 +399,8 @@ int main(int argc, char** argv) {
                 else if (key == SDLK_W) st.applyPreset(1);
                 else if (key == SDLK_E) st.applyPreset(2);
                 else if (key == SDLK_T) st.applyPreset(3);
+                else if (key == SDLK_V) st.params.reverse = !st.params.reverse;
+                else if (key == SDLK_P) st.params.echoPingPong = !st.params.echoPingPong;
             } else if (ev.type == SDL_EVENT_KEY_UP) {
                 if (ev.key.key == SDLK_SPACE) st.freezeHeldKey = false;
             } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
@@ -563,12 +565,24 @@ int main(int argc, char** argv) {
             room_ui::drawText(renderer, rc.x + 10, rc.y + 38, pad.label, 1.35f, kText);
             room_ui::drawText(renderer, rc.x + 10, rc.y + 56, pad.subtitle, 1.1f, kMuted);
 
-            // Mini waveform preview inside pad
+            // Mini waveform preview + live playhead / freeze bracket inside pad
             const float wfX = rc.x + 10;
             const float wfY = rc.y + 84;
             const float wfW = rc.w - 20;
             const float wfH = 54.0f;
             fillRect(renderer, {wfX, wfY, wfW, wfH}, {13, 16, 24, 255});
+
+            const int curSlot = audioHost.instrument.playSlot.load(std::memory_order_relaxed);
+            if (curSlot == i) {
+                const bool fz = audioHost.instrument.playFreezing.load(std::memory_order_relaxed) != 0;
+                if (fz) {
+                    const float ls = audioHost.instrument.loopStartNorm.load(std::memory_order_relaxed);
+                    const float le = audioHost.instrument.loopEndNorm.load(std::memory_order_relaxed);
+                    fillRect(renderer, {wfX + ls * wfW, wfY, std::max(4.0f, (le - ls) * wfW), wfH},
+                             {kCrimson.r, kCrimson.g, kCrimson.b, 85});
+                }
+            }
+
             const float midY = wfY + 0.5f * wfH;
             const size_t bins = pad.previewPeaks.size();
             const float step = wfW / static_cast<float>(bins);
@@ -579,6 +593,13 @@ int main(int argc, char** argv) {
                 const float bh = std::max(2.0f, pad.previewPeaks[b] * (wfH * 0.44f));
                 const float bx = wfX + static_cast<float>(b) * step;
                 SDL_RenderLine(renderer, bx, midY - bh, bx, midY + bh);
+            }
+
+            if (curSlot == i) {
+                const float pn = audioHost.instrument.playPosNorm.load(std::memory_order_relaxed);
+                const float px = wfX + std::clamp(pn, 0.0f, 1.0f) * wfW;
+                SDL_SetRenderDrawColor(renderer, kCyan.r, kCyan.g, kCyan.b, 255);
+                SDL_RenderLine(renderer, px, wfY, px, wfY + wfH);
             }
         }
 
