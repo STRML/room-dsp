@@ -92,13 +92,13 @@ class RoomDspProcessor extends AudioWorkletProcessor {
       p.echoMix,
       p.echoTimeSec,
       p.echoFeedback,
-      p.echoPingPong ? 1 : 0,
       p.wobbleDepthSec,
       p.wetMix,
       p.bypass ? 1 : 0,
       p.pitchRatio,
       p.freeze ? 1 : 0,
       p.freezeLenSec,
+      p.echoPingPong ? 1 : 0,
       p.reverse ? 1 : 0
     );
   }

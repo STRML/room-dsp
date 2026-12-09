@@ -296,6 +296,10 @@ a:hover {
   color: var(--mint);
 }
 
+.pad-src.is-loading {
+  color: var(--amber);
+}
+
 .pad-src.is-synth {
   color: var(--muted);
 }

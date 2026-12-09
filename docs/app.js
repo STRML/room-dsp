@@ -120,7 +120,8 @@
   let workletNode = null;
   let audioBootPromise = null;
 
-  const wasmBytesPromise = fetch('room_dsp.wasm').then((r) => {
+  const ASSET_VER = '3';
+  const wasmBytesPromise = fetch(`room_dsp.wasm?v=${ASSET_VER}`).then((r) => {
     if (!r.ok) throw new Error(`Failed to fetch room_dsp.wasm (${r.status})`);
     return r.arrayBuffer();
   });
@@ -130,6 +131,7 @@
   for (const id of BANK_ORDER) {
     bankCache[id] = {
       rawPromises: null,
+      decodePromises: new Array(8).fill(null),
       decoded: new Array(8).fill(null),
       loadedCount: 0,
     };
@@ -145,6 +147,12 @@
       );
     }
     return cache.rawPromises;
+  }
+
+  function prefetchOtherBanks(currentBankId) {
+    for (const id of BANK_ORDER) {
+      if (id !== currentBankId) ensureBankFetched(id);
+    }
   }
 
   const padWavePeaks = Array.from({ length: 8 }, () => new Float32Array(56));
@@ -292,36 +300,43 @@
     document.getElementById('audio-status').textContent = 'SAVED STEREO WAV REMIX';
   }
 
-  // ---- Priority-slot decoding & uploading into WASM ----
+  // ---- Priority-slot decoding & uploading into WASM (deduplicated) ----
   async function decodeAndUploadSlot(bankId, idx) {
     const cache = bankCache[bankId];
     const rawPromises = ensureBankFetched(bankId);
 
     if (!cache.decoded[idx]) {
-      try {
-        const ab = await rawPromises[idx];
-        if (ab && audioCtx) {
-          const decoded = await audioCtx.decodeAudioData(ab.slice(0));
-          const mono = extractNormalizedMono(decoded);
-          cache.decoded[idx] = {
-            pcm: mono,
-            sampleRate: decoded.sampleRate,
-            peaks: computePeaks(mono),
-            kind: 'MP3',
-          };
-        }
-      } catch (_err) {
-        // fall through to synth fallback
+      if (state.bankId === bankId) updatePadBadge(idx, 'LOAD', false, true);
+      if (!cache.decodePromises[idx]) {
+        cache.decodePromises[idx] = (async () => {
+          try {
+            const ab = await rawPromises[idx];
+            if (ab && audioCtx) {
+              const decoded = await audioCtx.decodeAudioData(ab.slice(0));
+              const mono = extractNormalizedMono(decoded);
+              cache.decoded[idx] = {
+                pcm: mono,
+                sampleRate: decoded.sampleRate,
+                peaks: computePeaks(mono),
+                kind: 'MP3',
+              };
+            }
+          } catch (_err) {
+            // fall through to synth fallback
+          }
+          if (!cache.decoded[idx]) {
+            const syn = synthesizeFallback(idx, state.sr);
+            cache.decoded[idx] = {
+              pcm: syn,
+              sampleRate: state.sr,
+              peaks: computePeaks(syn),
+              kind: 'SYN',
+            };
+          }
+          return cache.decoded[idx];
+        })();
       }
-      if (!cache.decoded[idx]) {
-        const syn = synthesizeFallback(idx, state.sr);
-        cache.decoded[idx] = {
-          pcm: syn,
-          sampleRate: state.sr,
-          peaks: computePeaks(syn),
-          kind: 'SYN',
-        };
-      }
+      await cache.decodePromises[idx];
     }
 
     const entry = cache.decoded[idx];
@@ -333,7 +348,7 @@
         [copy.buffer]
       );
       padWavePeaks[idx] = entry.peaks;
-      updatePadBadge(idx, entry.kind, entry.kind === 'SYN');
+      updatePadBadge(idx, entry.kind, entry.kind === 'SYN', false);
       drawPadWaveform(idx);
     }
   }
@@ -345,6 +360,7 @@
       // Decode remaining 7 concurrently without blocking the first trigger
       const rest = indices.filter((i) => i !== prioritySlot);
       Promise.all(rest.map((i) => decodeAndUploadSlot(bankId, i))).then(() => {
+        prefetchOtherBanks(bankId);
         if (state.bankId === bankId) {
           const mp3Count = bankCache[bankId].decoded.filter((d) => d && d.kind === 'MP3').length;
           document.getElementById('audio-status').textContent =
@@ -353,6 +369,7 @@
       });
     } else {
       await Promise.all(indices.map((i) => decodeAndUploadSlot(bankId, i)));
+      prefetchOtherBanks(bankId);
       if (state.bankId === bankId) {
         const mp3Count = bankCache[bankId].decoded.filter((d) => d && d.kind === 'MP3').length;
         document.getElementById('audio-status').textContent =
@@ -385,7 +402,7 @@
 
       const [wasmBytes] = await Promise.all([
         wasmBytesPromise,
-        audioCtx.audioWorklet.addModule('worklet.js'),
+        audioCtx.audioWorklet.addModule(`worklet.js?v=${ASSET_VER}`),
       ]);
 
       workletNode = new AudioWorkletNode(audioCtx, 'room-dsp-processor', {
@@ -483,10 +500,10 @@
       const cached = bankCache[bankId].decoded[idx];
       if (cached) {
         padWavePeaks[idx] = cached.peaks;
-        updatePadBadge(idx, cached.kind, cached.kind === 'SYN');
+        updatePadBadge(idx, cached.kind, cached.kind === 'SYN', false);
       } else {
         setPlaceholderPeaks(idx, bankId);
-        updatePadBadge(idx, 'MP3', false);
+        updatePadBadge(idx, audioCtx ? 'LOAD' : 'MP3', false, Boolean(audioCtx));
       }
       drawPadWaveform(idx);
     });
@@ -767,11 +784,12 @@
     setPlaceholderPeaks(idx, 'room');
   }
 
-  function updatePadBadge(idx, text, isSynth) {
+  function updatePadBadge(idx, text, isSynth, isLoading = false) {
     const el = document.getElementById(`pad-src-${idx}`);
     if (!el) return;
     el.textContent = text;
     el.classList.toggle('is-synth', isSynth);
+    el.classList.toggle('is-loading', isLoading);
   }
 
   function flashPad(idx) {

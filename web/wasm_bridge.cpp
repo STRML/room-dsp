@@ -72,12 +72,17 @@ void room_all_notes_off() {
     });
 }
 
+__attribute__((export_name("room_abi_version")))
+int room_abi_version() {
+    return 2;
+}
+
 __attribute__((export_name("room_set_params")))
 void room_set_params(int filterEnabled, int filterMode, double cutoffHz, double resonanceQ,
                      double envDepthHz, double drive, double vhsBias, double echoMix,
-                     double echoTimeSec, double echoFeedback, int echoPingPong,
-                     double wobbleDepthSec, double wetMix, int bypass,
-                     double pitchRatio, int freeze, double freezeLenSec, int reverse) {
+                     double echoTimeSec, double echoFeedback, double wobbleDepthSec,
+                     double wetMix, int bypass, double pitchRatio, int freeze,
+                     double freezeLenSec, int echoPingPong, int reverse) {
     if (gInst == nullptr) return;
     dsp_core::RoomParams p{};
     p.filterEnabled = (filterEnabled != 0);
@@ -90,13 +95,13 @@ void room_set_params(int filterEnabled, int filterMode, double cutoffHz, double 
     p.echoMix = echoMix;
     p.echoTimeSec = echoTimeSec;
     p.echoFeedback = echoFeedback;
-    p.echoPingPong = (echoPingPong != 0);
     p.wobbleDepthSec = wobbleDepthSec;
     p.wetMix = wetMix;
     p.bypass = (bypass != 0);
     p.pitchRatio = pitchRatio;
     p.freeze = (freeze != 0);
     p.freezeLenSec = freezeLenSec;
+    p.echoPingPong = (echoPingPong != 0);
     p.reverse = (reverse != 0);
     gInst->setParameters(p);
 }
